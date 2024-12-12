@@ -45,7 +45,14 @@ namespace GsHoangAnh.Api.Models
 
         [MaxLength(100)]
         public string Description { get; set; }
+
+        [MaxLength(21)]
+        public string ManagerSeniors { get; set; } //các trưởng phòng: VNW;VNW
+
+        [MaxLength(55)]
+        public string Managers { get; set; } //các phó phòng
     }
+    
     public class ManagerSend //gửi bưu kiện ra ngoài. code = ngày + giờ + phút + giây: 0231226-110756
     {
         [Key]

@@ -424,4 +424,3 @@ D:\Code\GsManager\obj\Debug\netcoreapp3.1\GsManager.csproj.Up2Date
 d:\Code\GsManager\obj\Debug\netcoreapp3.1\GsManager.dll
 d:\Code\GsManager\obj\Debug\netcoreapp3.1\GsManager.pdb
 D:\Code\GsManager\obj\Debug\netcoreapp3.1\GsManager.genruntimeconfig.cache
-d:\Code\GsManager\bin\Debug\netcoreapp3.1\launchSettings.json

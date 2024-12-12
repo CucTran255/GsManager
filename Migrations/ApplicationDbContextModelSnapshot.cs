@@ -410,6 +410,14 @@ namespace GsManager.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("ManagerSeniors")
+                        .HasMaxLength(21)
+                        .HasColumnType("nvarchar(21)");
+
+                    b.Property<string>("Managers")
+                        .HasMaxLength(55)
+                        .HasColumnType("nvarchar(55)");
+
                     b.Property<string>("NameTw")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
