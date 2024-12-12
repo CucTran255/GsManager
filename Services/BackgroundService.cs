@@ -1,0 +1,160 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+//using Microsoft.Extensions.Options;
+using Flurl;
+using Flurl.Http;
+using System.Net.Http.Headers;
+using System.IO;
+
+namespace GsHoangAnh.Api.Services
+{
+    public class BackgroundService : IHostedService, IDisposable
+    {
+        static bool Started = false;
+        private List<string> _actionUrls;
+        private readonly ILogger _logger;
+        private Timer _timer;
+        private int _count;
+
+        private IServiceProvider _services;
+
+        public BackgroundService(ILogger<BackgroundService> logger, IServiceProvider services)
+        {
+            _count = 0;
+            _logger = logger;
+            _services = services;
+            // _actionUrls = new List<string> {
+            //     "/background/CheckAndExecuteAutomation",
+            //     "/background/CheckAndNotifyJob",
+            //     "/background/CheckAndNotifyContract",
+            // };
+
+        }
+
+        private void Run(object state)
+        {
+            var date = DateTime.Now;
+            if (date.Hour == 7 && (1 < date.Minute && date.Minute < 7))
+            {
+                using (var scope = _services.CreateScope())
+                {
+                    var notify = scope.ServiceProvider.GetRequiredService<FirebaseService>();
+                    notify.NotifyAuto();
+                }
+            }
+
+            if (1 < date.Minute && date.Minute < 7)//1 tiếng sẽ thông báo 1 lần.
+            {
+                using (var scope = _services.CreateScope())
+                {
+                    var notify = scope.ServiceProvider.GetRequiredService<FirebaseService>();
+                    notify.NotifyPhoneAuto();
+                }
+            }
+        }
+
+        public Task StartAsync(CancellationToken cancellationToken)
+        {
+            if (!Started)
+            {
+                Started = true;
+                _logger.LogInformation("Background Service is Started.");
+
+                // Gọi sau khi ứng dụng bắt đầu 1 phút, tiếp tục gọi sau mỗi 5 phút
+                _timer = new Timer(Run, null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5));
+            }
+            return Task.CompletedTask;
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken)
+        {
+            Started = false;
+
+            _logger.LogInformation("Background Service is stopping.");
+
+            _timer?.Change(Timeout.Infinite, 0);
+
+            return Task.CompletedTask;
+        }
+
+        public void Dispose()
+        {
+            _timer?.Dispose();
+        }
+
+        public void CallBackgroundRequest(List<string> allHosts)
+        {
+            _logger.LogInformation("Background service begin call: " + string.Join(',', allHosts));
+            var time = DateTime.Now.ToString("HH:mm:ss");
+            foreach (var host in allHosts)
+            {
+                foreach (var action in _actionUrls)
+                {
+                    Task.Run(async () =>
+                    {
+                        var request = host.AppendPathSegment(action).SetQueryParam("time", time);
+                        var url = request.ToString();
+                        _logger.LogInformation("Background service call for " + url);
+                        try
+                        {
+                            //var result = await request.GetStringAsync();
+                            // _logger.LogInformation("Background service call for " + url + " result: " + result);
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogInformation("Background service call for " + url + " error: " + ex.Message);
+                        }
+                    });
+                    Task.Delay(500).Wait();
+                }
+            }
+
+
+        }
+
+
+        public async void CallDb(List<string> allHosts)
+        {
+            try
+            {
+                using (var client = new HttpClient())
+                {
+                    string url = (allHosts.Count() > 0 && !string.IsNullOrEmpty(allHosts[0])) ? allHosts[0] : "https://localhost:5001";
+                    client.BaseAddress = new Uri(url);
+                    client.DefaultRequestHeaders.Accept.Clear();
+                    client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+                    try
+                    {
+                        HttpResponseMessage response = await client.GetAsync("/api/persons/autoLeaveUser");
+                        if (response.IsSuccessStatusCode)
+                        {
+                            // var results = await response.Content.ReadAsStreamAsync();
+                        }
+                        else
+                        {
+                            url = "http://203.162.251.204/FHS_COVID";
+                            client.BaseAddress = new Uri(url);
+                            client.DefaultRequestHeaders.Accept.Clear();
+                            client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+                            response = await client.GetAsync("/api/persons/autoLeaveUser");
+                        }
+                    }
+                    catch
+                    {
+
+                    }
+                }
+            }
+            catch { }
+        }
+    }
+}

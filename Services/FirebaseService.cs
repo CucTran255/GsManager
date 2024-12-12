@@ -1,0 +1,573 @@
+﻿using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using System.Net;
+using Microsoft.Extensions.Configuration;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Serialization;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using GsHoangAnh.Site;
+using GsHoangAnh.Api.Data;
+using GsHoangAnh.Api.Models;
+using System.Net.Http;
+//using Google.Apis.Auth.OAuth2;
+using System.Web;
+
+namespace GsHoangAnh.Api.Services
+{
+    public class FirebaseService
+    {
+        ApplicationDbContext db;
+        FirebaseConfig config = new FirebaseConfig();
+
+        string host;
+
+        public FirebaseService(ApplicationDbContext db, IOptionsSnapshot<AppSettings> appSettings, IHttpContextAccessor httpcontextAcc)
+        {
+            this.db = db;
+            this.config = appSettings.Value.FirebaseConfig;
+            this.host = httpcontextAcc.HttpContext != null ? httpcontextAcc.HttpContext.Request.Host.Host : "unknow";
+        }
+
+        public async Task CreateNotificationAsync(string title, string content, string link, IEnumerable<int> userIds, int creatorId, NotificationType type = NotificationType.Normal, bool dontSendToCreator = true)
+        {
+            if (userIds == null)
+            {
+                return;
+            }
+
+            if (dontSendToCreator)
+            {
+                userIds = userIds.Where(id => id != creatorId);
+            }
+
+            var creator = await db.Users.Where(u => u.Id == creatorId).Select(u => new
+            {
+                Id = u.Id,
+                UserName = u.UserName,
+                Avatar = u.Avatar,
+                FullName = u.FullName,
+                Email = u.Email
+            }).FirstOrDefaultAsync();
+
+
+            if (creator == null)
+            {
+                creator = await db.Users.Select(u => new
+                {
+                    Id = u.Id,
+                    UserName = u.UserName,
+                    Avatar = u.Avatar,
+                    FullName = u.FullName,
+                    Email = u.Email
+                }).FirstOrDefaultAsync();
+            }
+
+            if (title == null)
+            {
+                title = creator.FullName;
+            }
+
+            var notif = new Notification();
+
+            notif.UserId = creator.Id;
+            notif.CreateDate = DateTime.Now;
+            notif.Content = content;
+            notif.Link = link;
+            notif.Type = type;
+
+            notif.Users = userIds.Distinct().Select(id => new NotificationUser
+            {
+                UserId = id,
+                Status = NotificationStatus.New
+            }).ToList();
+
+            try
+            {
+                db.Notifications.Add(notif);
+                await db.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+
+            }
+
+            var newCountList = await db.Users.Where(u => userIds.Contains(u.Id)).Select(u => new
+            {
+                UserId = u.Id,
+                Count = u.Notifications.Count(n => n.Status == NotificationStatus.New)
+            }).ToListAsync();
+
+            // send v1
+            var devices = await db.Devices.Where(d => userIds.Contains(d.UserId)).ToListAsync();
+
+            foreach (var item in newCountList)
+            {
+                var itemDevices = devices.Where(d => item.UserId == d.UserId).ToList();
+                await PushNotificationV1Async(itemDevices, new HttpV1Body
+                {
+                    id = notif.Id.ToString(),
+                    link = notif.Link,
+                    image = creator.Avatar,
+                    title = title,
+                    body = notif.Content,
+                    date = notif.CreateDate.ToString(),
+                    username = creator.UserName,
+                    badge = item.Count.ToString()
+                });
+            }
+        }
+
+        public async Task PushNotificationAsync(IEnumerable<int> userIds, ClientNotification rowData)
+        {
+            await PushNotificationAsync(userIds, (object)rowData);
+        }
+
+        public async Task PushNotificationAsync(IEnumerable<int> userIds, object rowData)
+        {
+            if (userIds == null) return;
+
+            var devices = await db.Devices.Where(d => userIds.Contains(d.UserId)).ToListAsync();
+
+            await PushNotificationAsync(devices, rowData);
+        }
+
+        public async Task PushNotificationAsync(IEnumerable<int> userIds, string title, string body, object rowData)
+        {
+            if (userIds == null) return;
+
+            var devices = await db.Devices.Where(d => userIds.Contains(d.UserId)).ToListAsync();
+
+            await PushNotificationAsync(devices, title, body, rowData);
+        }
+
+        public async Task PushNotificationAsync(List<Device> devices, ClientNotification rowData)
+        {
+            await PushNotificationAsync(devices, rowData.Title, rowData.Content, rowData);
+        }
+
+        public async Task PushNotificationAsync(List<Device> devices, string title, string body, object rowData)
+        {
+            List<string> expIds = devices.Where(item => item.IsExpoToken).Select(item => item.Token).Distinct().ToList();
+
+            List<string> deviceWebIds = devices.Where(item => item.Type == DeviceType.WebBrowser).Select(item => item.Token).Distinct().ToList();
+
+            // List<string> deviceIosIds = query
+            //     .Where(item => !item.Token.StartsWith("ExponentPushToken") && item.DeviceBrand == "Apple" && item.DeviceModel != "Browser")
+            //     .Select(item => item.Token).Distinct().ToList();
+
+            // List<string> deviceAndroidIds = query
+            //     .Where(item => !item.Token.StartsWith("ExponentPushToken") && item.DeviceBrand != "Apple" && item.DeviceModel != "Browser")
+            //     .Select(item => item.Token).Distinct().ToList();
+
+            if (expIds.Any())
+            {
+                var payload = expIds.Select(id => new
+                {
+                    to = id,
+                    title = title,
+                    body = body,
+                    data = rowData
+                });
+
+                await ExpoSendAsync(payload);
+            }
+
+            if (deviceWebIds.Any())
+            {
+                var dataWeb = new
+                {
+                    collapse_key = "ecrm-web",
+                    data = rowData,
+                    delay_while_idle = true,
+                    registration_ids = deviceWebIds.ToArray()
+                };
+                await FcmSendAsync(dataWeb);
+            }
+
+            /*
+            if (deviceIosIds.Any())
+            {
+                var dataIos = new
+                {
+                    collapse_key = "ecrm-ios",
+                    time_to_live = 864000, //10 days
+                    content_available = true,
+                    notification = new
+                    {
+                        id = notif.Id,
+                        color = "#66BB6A",
+                        title = notif.UserDisplayName,
+                        body = notif.Content,
+                        icon = "ic_notification",
+                        priority = "high",
+                        show_in_foreground = true,
+                        badge = notif.Badge,
+                        sound = "default",
+                        click_action = "fcm.ACTION.HELLO",
+                    },
+                    show_in_foreground = true,
+                    priority = "high",
+                    data = notif,
+                    registration_ids = deviceIosIds.ToArray()
+                };
+                FcmSend(dataIos);
+            }
+
+            if (deviceAndroidIds.Any())
+            {
+                var dataAndroid = new
+                {
+                    collapse_key = "ecrm-android",
+                    time_to_live = 864000, //10 days
+                    data = new
+                    {
+                        Id = notif.Id,
+                        ActionLink = notif.ActionLink,
+                        Badge = notif.Badge,
+                        Content = notif.Content,
+                        DisplayDate = notif.DisplayDate,
+                        UserAvatar = notif.UserAvatar,
+                        UserDisplayName = notif.UserDisplayName,
+                        UserProfileLink = notif.UserProfileLink,
+
+                        custom_notification = new
+                        {
+                            id = notif.Id,
+                            color = "#66BB6A",
+                            title = notif.UserDisplayName,
+                            body = notif.Content,
+                            icon = "ic_notification",
+                            priority = "high",
+                            badge = notif.Badge,
+                            sound = "default",
+                            click_action = "fcm.ACTION.HELLO",
+                        }
+                    },
+                    priority = "high",
+                    registration_ids = deviceAndroidIds.ToArray()
+                };
+                FcmSend(dataAndroid);
+            }
+            */
+        }
+
+        public async Task PushNotificationAsync(List<Device> devices, object rowData)
+        {
+            List<string> expIds = devices.Where(item => item.IsExpoToken).Select(item => item.Token).Distinct().ToList();
+
+            List<string> deviceWebIds = devices.Where(item => item.Type == DeviceType.WebBrowser).Select(item => item.Token).Distinct().ToList();
+
+            if (expIds.Any())
+            {
+                var payload = expIds.Select(id => new
+                {
+                    to = id,
+                    data = rowData
+                });
+
+                await ExpoSendAsync(payload);
+            }
+
+            if (deviceWebIds.Any())
+            {
+                var dataWeb = new
+                {
+                    collapse_key = "gs-web",
+                    data = rowData,
+                    delay_while_idle = true,
+                    registration_ids = deviceWebIds.ToArray()
+                };
+                await FcmSendAsync(dataWeb);
+            }
+        }
+
+        private async Task FcmSendAsync(object data)
+        {
+            if (config == null || config.ApiKey == null || config.SenderId == null)
+            {
+                return;
+            }
+            try
+            {
+                using (WebClient client = new WebClient())
+                {
+                    client.Headers.Add(string.Format("Authorization: key={0}", config.ApiKey));
+                    client.Headers.Add(string.Format("Sender: id={0}", config.SenderId));
+                    var res = await client.UploadAsJsonAsync("https://fcm.googleapis.com/fcm/send", data);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+
+        private async Task ExpoSendAsync(object data)
+        {
+            try
+            {
+                using (WebClient client = new WebClient())
+                {
+                    var res = await client.UploadAsJsonAsync("https://exp.host/--/api/v2/push/send", data);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        public async Task PushNotificationV1Async(IEnumerable<int> userIds, HttpV1Body body)
+        {
+            if (userIds == null) return;
+
+            var devices = await db.Devices.Where(d => userIds.Contains(d.UserId)).ToListAsync();
+
+            await PushNotificationV1Async(devices, body);
+        }
+
+        public async Task PushNotificationV1Async(List<Device> devices, HttpV1Body data)
+        {
+            List<string> androidIds = devices.Where(item => item.Type == DeviceType.Android || item.Type == DeviceType.Ios).Select(item => item.Token).Distinct().ToList();
+
+            if (androidIds.Any())
+            {
+
+                androidIds.ForEach(item =>
+                {
+                    Task.Run(async () =>
+                           {
+                               var formBody1 = new Dictionary<string, string> {
+                                   { "title", data.title },
+                                   { "body", data.body },
+                                   { "token", item },
+                                   {"badge", data.badge},
+                                   {"other","v0"} };
+                               //    data.token = item;
+                               //    var json = JsonConvert.SerializeObject(data);
+                               //    var formBody = JsonConvert.DeserializeObject<Dictionary<string, string>>(json);
+                               await FcmSendV1Async(formBody1);
+                           });
+                    Task.Delay(500).Wait();
+                });
+            }
+
+
+        }
+        //data = new Dictionary<string,string> { {"Name", "John"}, {"City", "NY"} };
+        private async Task FcmSendV1Async(IEnumerable<KeyValuePair<string, string>> data)
+        {
+            if (config == null || config.ApiKey == null || config.SenderId == null)
+            {
+                return;
+            }
+            try
+            {
+                // using (WebClient client = new WebClient())
+                // {
+                //     client.Headers.Add(string.Format("Authorization: Bearer ya29.{0}", config.ApiKey));
+                //     client.Headers.Add(string.Format("Sender: id={0}", config.SenderId));
+                //     var res = await client.UploadAsJsonAsync("https://fhs-vn.web.app/api/send", data);
+                // }
+                using (var httpClient = new HttpClient())
+                {
+                    using (var content = new FormUrlEncodedContent(data))
+                    {
+                        content.Headers.Clear();
+                        content.Headers.Add("Content-Type", "application/x-www-form-urlencoded");
+
+                        HttpResponseMessage response = await httpClient.PostAsync("https://fhs-vn.web.app/api/send", content);
+
+                        var result = response.Content.ReadAsStringAsync().Result;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+            }
+        }
+
+        //     public void getAccessToken()
+        //     {
+        //         string bearer;
+        //         GoogleCredential credential;
+
+        //         //string fichero = Microsoft.Extensions.Hosting.MapPath("") + "//service-account.json";
+        //         var fullPath = Path.Combine(Directory.GetCurrentDirectory(), "service-account.json");
+
+        //         using (Stream stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        //         {
+        //             credential = GoogleCredential.FromStream(stream);
+        //         }
+        //         credential = credential.CreateScoped(new[] {
+        //    "https://www.googleapis.com/auth/analytics.readonly" });
+
+
+        //         try
+        //         {
+        //             Task<string> task = ((ITokenAccess)credential).GetAccessTokenForRequestAsync();
+        //             task.Wait();
+        //             bearer = task.Result;
+
+        //         }
+        //         catch (AggregateException ex)
+        //         {
+        //             throw ex.InnerException;
+        //         }
+        //     }
+
+        public async Task NotifyAuto()
+        {
+            try
+            {
+                await CheckManagerSendDepartment();
+                //IncidentRpChecks
+                await CheckIncidentRpChecks();
+            }
+            catch
+            {
+
+            }
+        }
+
+        protected async Task CheckManagerSendDepartment()
+        {
+            var sends = new List<string>();
+            var sendSupervisors = db.ManagerSends.Where(t => t.Status == ManagerStatus.WaitSign || t.Status == ManagerStatus.Pending).Select(t => t.Supervisor).Distinct().ToList();
+            if (sendSupervisors.Any()) sends.AddRange(sendSupervisors);
+            var sendCreators = db.ManagerSends.Where(t => t.Status == ManagerStatus.Censorship).Select(t => t.Creator).Distinct().ToList();
+            if (sendCreators.Any()) sends.AddRange(sendCreators);
+            try
+            {
+                if (sends.Any())
+                {
+                    // //send notification
+                    // await CreateNotificationAsync("FHS Express",
+                    //                             "部分郵件寄件作業申請需要您確認，請造訪FHS-VN查看詳細資訊。",
+                    //                             "send/x",
+                    //                             notifyUsers.Select(t => t.Id).Distinct().ToArray(), 0);
+
+                    //send Note
+                    string to = string.Join(",", sends.Select(t => t + "@vnfpg"));
+                    string content = "請您點下列連結進入系統以處理您的待辦事項<br/><a href='https://www.fhs.com.tw/fhs_vn/manager-send' target='_blank'>https://www.fhs.com.tw/fhs_vn/manager-send</a>";
+
+                    var html = string.Format("<html style='width:100%; height:100%; margin: 0; padding: 0;'><body style='overflow:hidden; width:100%; height:100%; margin:0; padding:0;''>{0}</body></html>", content);
+                    var data = new BodyFhsNote
+                    {
+                        To = to,
+                        Subject = "請處理您的待辦事項（FHSVN-郵件寄件作業）",
+                        Content = html
+                    };
+                    FhsNoteService fhsNoteService = new FhsNoteService(db, null, null);
+                    await fhsNoteService.SendNoteAsync(data);
+                }
+            }
+            catch (Exception e)
+            {
+
+            }
+            // var send1s = sendQuery.Select(t => t.Supervisor).Distinct().ToList();
+            // if (send1s.Any()) sends.AddRange(send1s);
+            // if (sends.Any())
+            // {
+            //     try
+            //     {
+            //         var notifyUsers = db.Users.Where(t => sends.Contains(t.UserName));
+            //         if (notifyUsers.Any())
+            //         {
+            //             // //send notification
+            //             // await CreateNotificationAsync("FHS Express",
+            //             //                             "部分郵件寄件作業申請需要您確認，請造訪FHS-VN查看詳細資訊。",
+            //             //                             "send/x",
+            //             //                             notifyUsers.Select(t => t.Id).Distinct().ToArray(), 0);
+
+            //             //send Note
+            //             string to = string.Join(",", notifyUsers.Select(t => t.UserName + "@vnfpg"));
+            //             string content = "請點下列連結進入電子表單系統查詢該單詳細資訊並核簽，謝謝<br/><a href='https://www.fhs.com.tw/fhs_vn/manager-send' target='_blank'>https://www.fhs.com.tw/fhs_vn/manager-send</a>";
+
+            //             var html = string.Format("<html style='width:100%; height:100%; margin: 0; padding: 0;'><body style='overflow:hidden; width:100%; height:100%; margin:0; padding:0;''>{0}</body></html>", content);
+            //             var data = new BodyFhsNote
+            //             {
+            //                 To = to,
+            //                 Subject = "FHS Express （提醒）",
+            //                 Content = html
+            //             };
+            //             FhsNoteService fhsNoteService = new FhsNoteService(db, null, null);
+            //             await fhsNoteService.SendNoteAsync(data);
+            //         }
+            //     }
+            //     catch (Exception e)
+            //     {
+
+            //     }
+            // }
+        }
+
+        protected async Task CheckIncidentRpChecks()
+        {
+            var sends = db.IncidentRpChecks.Where(t => t.Status == IncidentStatus.Pending).Select(t => t.Checker).Distinct().ToList();
+            try
+            {
+                if (sends.Any())
+                {
+                    // //send notification
+                    // await CreateNotificationAsync("FHS Express",
+                    //                             "部分郵件寄件作業申請需要您確認，請造訪FHS-VN查看詳細資訊。",
+                    //                             "send/x",
+                    //                             notifyUsers.Select(t => t.Id).Distinct().ToArray(), 0);
+
+                    //send Note
+                    string to = string.Join(",", sends.Select(t => t + "@vnfpg"));
+                    string content = "您在<b>FHS-VN</b>应用程序上有一个報案單需要确认，<br/>请尽快登录APP检查该单据，然后点击核准按钮进行确认。<br/>谢谢！";
+
+                    var html = string.Format("<html style='width:100%; height:100%; margin: 0; padding: 0;'><body style='overflow:hidden; width:100%; height:100%; margin:0; padding:0;''>{0}</body></html>", content);
+                    var data = new BodyFhsNote
+                    {
+                        To = to,
+                        Subject = "FHSVN-報案單",
+                        Content = html
+                    };
+                    FhsNoteService fhsNoteService = new FhsNoteService(db, null, null);
+                    await fhsNoteService.SendNoteAsync(data);
+                }
+            }
+            catch (Exception e)
+            {
+
+            }
+
+        }
+
+        public async Task NotifyPhoneAuto()
+        {
+            try
+            {
+                await AutoSendNotifyPhoneIncidentEveryTwoHour();
+            }
+            catch
+            {
+
+            }
+        }
+
+        protected async Task AutoSendNotifyPhoneIncidentEveryTwoHour()
+        {
+            var sends = db.IncidentRpChecks.Where(t => t.Status == IncidentStatus.Pending).Select(t => t.Checker).Distinct().ToList();                
+                if (sends.Any())
+                {
+                    var notifyUsers = db.Users.Where(t => sends.Contains(t.UserName));
+                    await CreateNotificationAsync("報案單",
+                            string.Format("你有一張報案單需要立即處理"),
+                            string.Format("incident"),
+                            notifyUsers.Select(t => t.Id).Distinct().ToArray(),0);
+                }
+        }
+
+    }
+}
