@@ -116,8 +116,8 @@ namespace GsHoangAnh.Api
             try
             {
                 var found = await db.FoodOrderDetails.FindAsync(id);
-
-                if (found != null)
+                var admin = User.IsInRole("Administrators");
+                if (found != null && admin)
                 {
                     found.FoodId = model.FoodId;
                     found.OrderCode = model.OrderCode;
@@ -149,13 +149,13 @@ namespace GsHoangAnh.Api
             {
                 // var admin = User.IsInRole("Administrators");
                 // var user = CurrentUser; //null or UserName
-                var found = await db.FoodOrderDetails.FindAsync(id);
-                if (found != null)
-                {
-                    db.FoodOrderDetails.Remove(found);
-                    await db.SaveChangesAsync();
-                    return Success();
-                }
+                // var found = await db.FoodOrderDetails.FindAsync(id);
+                // if (found != null)
+                // {
+                //     db.FoodOrderDetails.Remove(found);
+                //     await db.SaveChangesAsync();
+                //     return Success();
+                // }
                 return Error("Not found!");
             }
             catch (Exception ex)

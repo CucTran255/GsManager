@@ -44,7 +44,7 @@ namespace GsHoangAnh.Api.Models
         /// Địa điểm giao món
         /// </summary>
         [MaxLength(4)]
-        public string PlaceCode { get; set; }        
+        public string PlaceCode { get; set; }    
 
         [ForeignKey("PlaceCode")]
         public virtual Place Place { get; set; }
@@ -60,6 +60,13 @@ namespace GsHoangAnh.Api.Models
         //thời gian dùng bữa
         [MaxLength(5)]
         public string DiningTime { get; set; }
+
+        /// <summary>
+        /// Tên bàn: B01, B22,...
+        /// /// 20241218
+        /// </summary>
+        [MaxLength(3)]
+        public string TableCode { get; set; }
     }
     public class FoodOrderDetail
     {
@@ -67,6 +74,7 @@ namespace GsHoangAnh.Api.Models
         public int Id { get; set; }
         public int FoodId { get; set; }
 
+        [Required] 
         [MaxLength(18)]
         public string OrderCode { get; set; }
 

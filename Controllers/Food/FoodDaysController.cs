@@ -259,6 +259,13 @@ namespace GsHoangAnh.Api
                     return Error("Chưa nhập số lượng tồn");
                 }
 
+                //nếu món được nhập trùng ngày thì không cho lưu nữa
+                var found = await db.FoodDays.FirstOrDefaultAsync(t => t.FoodDate.Date == model.FoodDate.Date && t.FoodId == model.FoodId);
+                if (found != null)
+                {
+                    return Error("Món bạn nhập tương ứng với ngày được chọn đã được thêm rồi!");
+                }
+
                 string code = DateTime.Now.ToString("yyyyMMdd-HHmmss");
                 db.FoodDays.Add(
                     new FoodDay
@@ -298,12 +305,20 @@ namespace GsHoangAnh.Api
                     return Error("Bạn không có quyền thực hiện!");
                 }
 
+                //nếu món được nhập trùng ngày thì không cho lưu nữa
+                var foundCheck = await db.FoodDays.FirstOrDefaultAsync(t => t.Code != code && t.SupplierCode == model.SupplierCode
+                && t.FoodDate.Date == model.FoodDate.Date && t.FoodId == model.FoodId);
+                if (foundCheck != null)
+                {
+                    return Error(new{Message="Món bạn nhập tương ứng với ngày được chọn đã được thêm rồi!",model=model,foundCheck=foundCheck});
+                }
+
                 var found = db.FoodDays.FirstOrDefault(t => t.Code == code);
 
                 if (found != null)
                 {
                     //found.Code = model.Code;
-                    //found.FoodDate = model.FoodDate;
+                    found.FoodDate = model.FoodDate;
                     //found.MealType = model.MealType;
                     //found.FoodDayType = model.FoodDayType;
                     //found.FoodId = model.FoodId;

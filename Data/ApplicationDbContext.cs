@@ -190,6 +190,13 @@ namespace GsHoangAnh.Api.Data
             //builder.Entity<PositionDetail>().HasOne(c => c.User).OnDelete(DeleteBehavior.Cascade);
             // // Khai báo SetNull khi xóa
             // builder.Entity<Role> ().HasMany (c => c.Childs).WithOne (c => c.Parent).OnDelete (DeleteBehavior.SetNull);
+            builder.Entity<FoodOrderDetail>()
+                .HasOne(d => d.FoodOrder)
+                .WithMany(o => o.Details)
+                .HasForeignKey(d => d.OrderCode)
+                .IsRequired()  // Không được NULL
+                .OnDelete(DeleteBehavior.Cascade); // Xóa Order thì xóa luôn Detail
+
             //========================================================================
             // Không dùng khóa
             //builder.Entity<DeliverError>().HasNoKey();

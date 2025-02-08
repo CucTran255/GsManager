@@ -101,13 +101,28 @@ namespace GsHoangAnh.Api
                 var totalQuery = await query2.CountAsync();
                 var moneyQuery = await query2.SumAsync(t => t.Total);
 
+                //
+                DateTime fromDateCurrent = toDate.AddDays(1);
+                var query3 = db.FoodOrders.Where(t => t.UserName == CurrentUserName
+                && (fromDateCurrent.Date <= t.OrderDate.Date && t.OrderDate.Date <= currentDate.Date)).AsNoTracking();
+                var totalQueryCurrent = await query3.CountAsync();
+                var moneyQueryCurrent = await query3.SumAsync(t => t.Total);
+
                 return Ok(
                     new
                     {
+                        page = page,
+                        pageSize = pageSize,
+                        //thống kê tháng trước
                         fromDate = fromDate,
                         toDate = toDate,
                         totalQuery = totalQuery,
                         moneyQuery = moneyQuery,
+                        //thống kê tháng này
+                        fromDateCurrent = fromDateCurrent,
+                        toDateCurrent = currentDate,
+                        totalQueryCurrent = totalQueryCurrent,
+                        moneyQueryCurrent = moneyQueryCurrent,
                         //
                         totalPending = totalPending,
                         totalConfirm = totalConfirm,
@@ -189,6 +204,10 @@ namespace GsHoangAnh.Api
                 {
                     model.PlaceCode = "EE";
                 }
+                if (model.FoodDayType == FoodDayType.Other)
+                {
+                    model.PlaceCode = "EE";//9F
+                }
                 if (string.IsNullOrWhiteSpace(model.PlaceCode))
                 {
                     return Error(new
@@ -267,9 +286,12 @@ namespace GsHoangAnh.Api
                     //20241125 gán nhà cung cấp theo NCC của Món ăn.
                     try
                     {
-                        var food = await db.Foods.FirstOrDefaultAsync(t => details.FirstOrDefault().FoodId == t.Id);
-                        if (!string.IsNullOrWhiteSpace(food.SupplierCode))
-                            model.SupplierCode = food.SupplierCode;
+                        if (model.SupplierCode != "9F")
+                        {
+                            var food = await db.Foods.FirstOrDefaultAsync(t => details.FirstOrDefault().FoodId == t.Id);
+                            if (!string.IsNullOrWhiteSpace(food.SupplierCode))
+                                model.SupplierCode = food.SupplierCode;
+                        }
                     }
                     catch { }
 
@@ -289,7 +311,9 @@ namespace GsHoangAnh.Api
                         Details = details,
                         DiningTime = diningTime,
                         //20241026
-                        SupplierCode = (string.IsNullOrWhiteSpace(model.SupplierCode)) ? "EE" : model.SupplierCode
+                        SupplierCode = (string.IsNullOrWhiteSpace(model.SupplierCode)) ? "EE" : model.SupplierCode,
+                        //20241219
+                        TableCode = model.TableCode
                     };
 
                     foodOrders.Add(foodOrderEntry);
@@ -468,8 +492,12 @@ namespace GsHoangAnh.Api
 
                     string userName = found.UserName;
                     //
-                    db.FoodLogs.RemoveRange(found.Logs);
-                    db.FoodOrderDetails.RemoveRange(found.Details);
+                    if (found.Logs != null && found.Logs.Any())
+                        db.FoodLogs.RemoveRange(found.Logs);
+                    if (found.Details != null && found.Details.Any())
+                    {
+                        db.FoodOrderDetails.RemoveRange(found.Details);
+                    }
                     db.FoodOrders.Remove(found);
                     await db.SaveChangesAsync();
                     //await UpdateStatus(tempNew, 0, LogType.Delete);

@@ -564,6 +564,7 @@ namespace GsHoangAnh.Api
                 Code = model.Code,
                 UserName = model.UserName,
                 FullName = model.FullName,
+                DepartCode = model.DepartCode,
 
                 ActionType = model.ActionType,
                 OrderDate = model.OrderDate,
@@ -587,7 +588,8 @@ namespace GsHoangAnh.Api
                     FoodNameTw = bill.Food.NameTw,
                     FoodUnit = bill.Food.Unit
                 }),
-                Logs = model.Logs
+                Logs = model.Logs,
+                TableCode = model.TableCode
             });
         }
 

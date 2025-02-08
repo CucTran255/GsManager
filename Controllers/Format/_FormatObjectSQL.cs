@@ -880,8 +880,14 @@ namespace GsHoangAnh.Api
 
             if(supplierCode=="EE"){
                 sql = @"
-            SELECT CONVERT(date, fo.OrderDate) as OrderDate, fo.MealType, SUM(fd.Quantity) as Quantity, SUM(fo.total) as TotalMoney FROM FoodOrders as fo
-            INNER JOIN FoodOrderDetails as fd ON fo.Code = fd.OrderCode
+            SELECT CONVERT(date, fo.OrderDate) as OrderDate, fo.MealType, 
+            --SUM(fd.Quantity) as Quantity, 
+            SUM(CASE 
+            WHEN fd.OrderCode IS NOT NULL THEN fd.Quantity  -- Nếu có chi tiết đơn hàng, lấy tổng số lượng
+            ELSE 1  -- Nếu không có, mặc định là 1
+            END) AS Quantity,
+            SUM(fo.total) as TotalMoney FROM FoodOrders as fo
+            LEFT JOIN FoodOrderDetails as fd ON fo.Code = fd.OrderCode
             WHERE @from <= CONVERT(date,fo.OrderDate) and CONVERT(date,fo.OrderDate) <= @to
             AND (fo.SupplierCode = @supplierCode OR fo.SupplierCode is NULL) AND fo.MealType = @mealType
             GROUP BY CONVERT(date, fo.OrderDate), fo.MealType

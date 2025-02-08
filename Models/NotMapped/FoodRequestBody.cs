@@ -79,6 +79,8 @@ namespace GsHoangAnh.Api.RequestBody
         public FoodDayType FoodDayType { get; set; } //trong xuong ỏ 9 tang
 
         public string SupplierCode { get; set; } //Nha cung cap
+
+        public string TableCode { get; set; }
     }
 
     //Group theo MealType

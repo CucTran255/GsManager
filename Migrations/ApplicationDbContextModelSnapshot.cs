@@ -685,6 +685,10 @@ namespace GsManager.Migrations
                         .HasMaxLength(4)
                         .HasColumnType("nvarchar(4)");
 
+                    b.Property<string>("TableCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
                     b.Property<decimal>("Total")
                         .HasColumnType("decimal(18,2)");
 
@@ -712,6 +716,7 @@ namespace GsManager.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("OrderCode")
+                        .IsRequired()
                         .HasMaxLength(18)
                         .HasColumnType("nvarchar(18)");
 
@@ -1630,7 +1635,9 @@ namespace GsManager.Migrations
 
                     b.HasOne("GsHoangAnh.Api.Models.FoodOrder", "FoodOrder")
                         .WithMany("Details")
-                        .HasForeignKey("OrderCode");
+                        .HasForeignKey("OrderCode")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Food");
 

@@ -424,3 +424,10 @@ D:\Code\GsManager\obj\Debug\netcoreapp3.1\GsManager.csproj.Up2Date
 d:\Code\GsManager\obj\Debug\netcoreapp3.1\GsManager.dll
 d:\Code\GsManager\obj\Debug\netcoreapp3.1\GsManager.pdb
 D:\Code\GsManager\obj\Debug\netcoreapp3.1\GsManager.genruntimeconfig.cache
+D:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\web.config
+D:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\appsettings.Development.json
+D:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\appsettings.json
+D:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\GsManager.deps.json
+D:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\GsManager.runtimeconfig.json
+D:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\launch.json
+D:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\package.json

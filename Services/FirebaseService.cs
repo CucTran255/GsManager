@@ -18,6 +18,8 @@ using GsHoangAnh.Api.Models;
 using System.Net.Http;
 //using Google.Apis.Auth.OAuth2;
 using System.Web;
+using Microsoft.Data.SqlClient;
+using System.Data;
 
 namespace GsHoangAnh.Api.Services
 {
@@ -427,6 +429,7 @@ namespace GsHoangAnh.Api.Services
             try
             {
                 await CheckManagerSendDepartment();
+                await CheckSendNoteReceives();
                 //IncidentRpChecks
                 await CheckIncidentRpChecks();
             }
@@ -509,9 +512,45 @@ namespace GsHoangAnh.Api.Services
             // }
         }
 
+        /// <summary>
+        /// gửi cảnh báo xác nhận tới người nhận văn kiện (gửi tới NOTEs)
+        /// </summary>
+        /// <returns></returns>
+        protected async Task CheckSendNoteReceives()
+        {
+            var sends = new List<string>();
+            var sendSupervisors = db.ManagerReceives.Where(t => t.Status == ExpressStatus.Pending || t.Status == ExpressStatus.Confirmed).Select(t => t.Receiver).Distinct().ToList();
+            if (sendSupervisors.Any()) sends.AddRange(sendSupervisors);
+            // var sendCreators = db.ManagerSends.Where(t => t.Status == ManagerStatus.Censorship).Select(t => t.Creator).Distinct().ToList();
+            // if (sendCreators.Any()) sends.AddRange(sendCreators);
+            try
+            {
+                if (sends.Any())
+                {
+                    //send Note
+                    string to = string.Join(",", sends.Select(t => t + "@vnfpg"));
+                    string content = "CẢNH BÁO: Xin hãy truy cập FHS-VN để xác nhận bưu kiện nhận của bạn. <br/>Nếu quá hạn bạn vẫn không xác nhận, chúng tôi sẽ tổng hợp gửi về bộ phận của bạn!";
+
+                    var html = string.Format("<html style='width:100%; height:100%; margin: 0; padding: 0;'><body style='overflow:hidden; width:100%; height:100%; margin:0; padding:0;''>{0}</body></html>", content);
+                    var data = new BodyFhsNote
+                    {
+                        To = to,
+                        Subject = "請處理您的待辦車項（FHSVN-郵件收件作業）",
+                        Content = html
+                    };
+                    FhsNoteService fhsNoteService = new FhsNoteService(db, null, null);
+                    await fhsNoteService.SendNoteAsync(data);
+                }
+            }
+            catch (Exception e)
+            {
+
+            }
+        }
+
         protected async Task CheckIncidentRpChecks()
         {
-            var sends = db.IncidentRpChecks.Where(t => t.Status == IncidentStatus.Pending).Select(t => t.Checker).Distinct().ToList();
+            var sends = db.IncidentRpChecks.Where(t => t.Status == IncidentStatus.Pending);
             try
             {
                 if (sends.Any())
@@ -523,7 +562,7 @@ namespace GsHoangAnh.Api.Services
                     //                             notifyUsers.Select(t => t.Id).Distinct().ToArray(), 0);
 
                     //send Note
-                    string to = string.Join(",", sends.Select(t => t + "@vnfpg"));
+                    string to = string.Join(",", sends.Select(t => t.Checker).Distinct().ToList().Select(t => t + "@vnfpg"));
                     string content = "您在<b>FHS-VN</b>应用程序上有一个報案單需要确认，<br/>请尽快登录APP检查该单据，然后点击核准按钮进行确认。<br/>谢谢！";
 
                     var html = string.Format("<html style='width:100%; height:100%; margin: 0; padding: 0;'><body style='overflow:hidden; width:100%; height:100%; margin:0; padding:0;''>{0}</body></html>", content);
@@ -535,6 +574,49 @@ namespace GsHoangAnh.Api.Services
                     };
                     FhsNoteService fhsNoteService = new FhsNoteService(db, null, null);
                     await fhsNoteService.SendNoteAsync(data);
+
+                    //Thông báo cho trưởng phòng/phó phòng (cứ cách nhau 3 ngày)
+                    try
+                    {
+                        // Ngày hiện tại
+                        DateTime today = DateTime.Now;
+                        // Lọc danh sách thỏa mãn điều kiện cách ngày hôm nay đúng bội số của 3
+                        var filteredSends = sends
+                            .Where(s => (today - s.DateOfForm).TotalDays >= 0
+                            && (today - s.DateOfForm).TotalDays % 3 == 0)
+                            .ToList();
+                        if (filteredSends.Any())
+                        {
+                            var users = FormatNotifyNoteIncident(filteredSends.Select(t => t.Checker).Distinct().ToList());
+                            if (users.Any())
+                                foreach (var user in users)
+                                {
+                                    string toNotes = "";
+                                    if (!string.IsNullOrWhiteSpace(user.Manager))
+                                        toNotes = string.Join(",", user.Manager.Split(';').Select(u => u + "@vnfpg"));
+                                    if (!string.IsNullOrWhiteSpace(user.ManagerSenior))
+                                        toNotes = (!string.IsNullOrWhiteSpace(toNotes)) ? toNotes + "," + string.Join(",", user.ManagerSenior.Split(';').Select(u => u + "@vnfpg"))
+                                        : string.Join(",", user.ManagerSenior.Split(';').Select(u => u + "@vnfpg"));
+                                    if (!string.IsNullOrWhiteSpace(toNotes))
+                                    {
+                                        string content1 = string.Format("FHS-VN系統警告，員工{0}在APP上有未處理的報案單。請及時登入FHS-VN APP處理。<br/>如需協助，請聯繫：1504（Hoang Anh）。<br/>谢谢！", user.UserName);
+
+                                        var html1 = string.Format("<html style='width:100%; height:100%; margin: 0; padding: 0;'><body style='overflow:hidden; width:100%; height:100%; margin:0; padding:0;''>{0}</body></html>", content);
+                                        var data1 = new BodyFhsNote
+                                        {
+                                            To = toNotes,
+                                            Subject = "FHSVN-報案單",
+                                            Content = html1
+                                        };
+                                        FhsNoteService fhsNoteService1 = new FhsNoteService(db, null, null);
+                                        await fhsNoteService1.SendNoteAsync(data1);
+                                        // Đặt độ trễ giữa các lần gửi
+                                        await Task.Delay(3000); // Độ trễ 3 giây
+                                    }
+                                }
+                        }
+                    }
+                    catch { }
                 }
             }
             catch (Exception e)
@@ -558,16 +640,74 @@ namespace GsHoangAnh.Api.Services
 
         protected async Task AutoSendNotifyPhoneIncidentEveryTwoHour()
         {
-            var sends = db.IncidentRpChecks.Where(t => t.Status == IncidentStatus.Pending).Select(t => t.Checker).Distinct().ToList();                
-                if (sends.Any())
-                {
-                    var notifyUsers = db.Users.Where(t => sends.Contains(t.UserName));
-                    await CreateNotificationAsync("報案單",
-                            string.Format("你有一張報案單需要立即處理"),
-                            string.Format("incident"),
-                            notifyUsers.Select(t => t.Id).Distinct().ToArray(),0);
-                }
+            var sends = db.IncidentRpChecks.Where(t => t.Status == IncidentStatus.Pending).Select(t => t.Checker).Distinct().ToList();
+            if (sends.Any())
+            {
+                var notifyUsers = db.Users.Where(t => sends.Contains(t.UserName));
+                await CreateNotificationAsync("報案單",
+                        string.Format("你有一張報案單需要立即處理"),
+                        string.Format("incident"),
+                        notifyUsers.Select(t => t.Id).Distinct().ToArray(), 0);
+            }
         }
+
+        public IEnumerable<NotifyNoteIncidentBody> FormatNotifyNoteIncident(List<string> userNames)
+        {
+            string strUserNames = string.Join(",", userNames);
+
+            string sql = @"
+                WITH FilteredUsers AS (
+                SELECT *
+                FROM Users
+                WHERE ',' + @userNames + ',' LIKE '%,' + UserName + ',%'
+                )
+                SELECT 
+                    U.UserName, 
+                    U.DepartmentCode, 
+                    D.Code, 
+                    D.ManagerSeniors, 
+                    D.Managers
+                FROM 
+                    FilteredUsers U
+                JOIN 
+                    DepartFormosa D
+                ON 
+                    LEFT(U.DepartmentCode, 2) = LEFT(D.Code, 2)
+                WHERE 
+                    NOT (D.ManagerSeniors IS NULL AND D.Managers IS NULL);";
+
+            var dt = new DataTable();
+            using (SqlConnection connection = new SqlConnection(db.connectionString))
+            {
+                SqlCommand command = new SqlCommand(sql, connection);
+                command.Parameters.AddWithValue("@userNames", userNames);
+                connection.Open();
+
+                SqlDataReader reader = command.ExecuteReader();
+                try
+                {
+                    dt.Load(reader);
+                    return dt.Rows.OfType<DataRow>().Select(dr => new NotifyNoteIncidentBody
+                    {
+                        UserName = dr.Field<string>("UserName"),
+                        Manager = dr.Field<string>("Manager"),
+                        ManagerSenior = dr.Field<string>("ManagerSenior")
+                    });
+                }
+                finally
+                {
+                    reader.Close();
+                }
+            }
+        }
+
+        public class NotifyNoteIncidentBody
+        {
+            public string UserName { get; set; }
+            public string Manager { get; set; }
+            public string ManagerSenior { get; set; }
+        }
+
 
     }
 }
