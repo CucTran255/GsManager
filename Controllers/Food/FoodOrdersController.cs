@@ -144,6 +144,43 @@ namespace GsHoangAnh.Api
             }
         }
 
+        /// <summary>
+        /// Lấy toàn bộ danh sách (Dành cho điện thoại)
+        /// </summary>
+        /// <returns></returns>
+        [HttpGet("getListMobile")]
+        public async Task<IActionResult> GetListMobile(int page = 1, int pageSize = 60, string search = "",
+        string username = "", bool sort = true, DateTime? orderDate = null,
+        int? mealType = null, ActionType? actionType = null, StatusOrder? status = null,
+        string place = "", string supplierCode = "")
+        {
+            try
+            {
+                var query = FormatFoodOrderListMobile(page - 1, pageSize, orderDate.HasValue ? orderDate.Value.ToString("yyyy-MM-dd") : "",
+                               mealType, search, supplierCode).ToList();
+
+                var list = db.FoodOrders.Where(t => (t.SupplierCode == supplierCode)).AsNoTracking();
+
+                return Ok(new
+                {
+                    page = page,
+                    pageSize = pageSize,
+                    total = list.Count(),
+                    totalList = query.Count(),
+                    items = query
+                });
+            }
+            catch (Exception ex)
+            {
+                return Json(new
+                {
+                    error = true,
+                    Message = ex.Message,
+                    Detail = ex
+                });
+            }
+        }
+
 
         [HttpGet("{code}")]
         public async Task<IActionResult> Detail(string code)
@@ -571,6 +608,47 @@ namespace GsHoangAnh.Api
                 }
 
                 return Error("Not found");
+            }
+            catch (Exception ex)
+            {
+                return Error(new
+                {
+                    Message = ex.Message,
+                    Detail = ex
+                });
+            }
+        }
+
+        [HttpPost("changeTable")]
+        public async Task<IActionResult> ChangeTable(string code, string table)
+        {
+            try
+            {
+                var admin = CurrentUser.Roles.Any(t => t.RoleId == 1 || t.RoleId == 5);
+                var adminDepart = CurrentUser.Roles.Any(t => t.RoleId == 1 || t.RoleId == 6 || t.RoleId == 7);
+                //var departCodeCurrent = CurrentUser.DepartmentCode.Substring(0, 1);
+                // if(!(admin || adminDepart || found.UserName!=CurrentUserName)){
+                //     return Error("Bạn không có quyền thực hiện!");
+                // }
+
+                var found = db.FoodOrders.FirstOrDefault(t => t.Code == code);
+                if (!(admin || adminDepart || found.UserName != CurrentUserName))
+                {
+                    return Error("Bạn không có quyền thực hiện!");
+                }
+
+                if (found != null)
+                {
+                    
+                    found.TableCode = string.IsNullOrWhiteSpace(table) ? null : table;
+                    await db.SaveChangesAsync();
+                    await UpdateStatus(found, 0, LogType.Update);
+                    return Success();
+                }
+                else
+                {
+                    return Error("Not found!");
+                }
             }
             catch (Exception ex)
             {

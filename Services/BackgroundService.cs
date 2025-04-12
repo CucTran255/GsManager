@@ -38,7 +38,7 @@ namespace GsHoangAnh.Api.Services
 
         }
 
-        private void Run(object state)
+        private async void Run(object state)
         {
             var date = DateTime.Now;
             if (date.Hour == 7 && (1 < date.Minute && date.Minute < 7))
@@ -46,7 +46,7 @@ namespace GsHoangAnh.Api.Services
                 using (var scope = _services.CreateScope())
                 {
                     var notify = scope.ServiceProvider.GetRequiredService<FirebaseService>();
-                    notify.NotifyAuto();
+                    await notify.NotifyAuto();
                 }
             }
 
@@ -55,7 +55,19 @@ namespace GsHoangAnh.Api.Services
                 using (var scope = _services.CreateScope())
                 {
                     var notify = scope.ServiceProvider.GetRequiredService<FirebaseService>();
-                    notify.NotifyPhoneAuto();
+                    await notify.NotifyPhoneAuto();
+                }
+            }
+
+            //#2.Sync food order
+            // Đồng bộ đơn hàng thực phẩm tại 21:40
+            if (date.Hour == 21 && (40 <= date.Minute && date.Minute <= 47))
+            {
+                using (var scope = _services.CreateScope())
+                {
+                    // Gọi hàm đồng bộ thực phẩm
+                    var notify = scope.ServiceProvider.GetRequiredService<SyncNotifyService>();
+                    await notify.SyncFoodOrder();
                 }
             }
         }

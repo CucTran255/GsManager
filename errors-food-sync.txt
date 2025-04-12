@@ -1,0 +1,6 @@
+[2025-04-03 14:13:50] Error: The LINQ expression 'DbSet<FoodSync>()
+    .Where(f => f.LogTime >= __fiveDaysAgo_0 && __foodSyncs_1
+        .Any(fs => fs.CardNo == f.CardNo && fs.LogTime == f.LogTime))' could not be translated. Either rewrite the query in a form that can be translated, or switch to client evaluation explicitly by inserting a call to 'AsEnumerable', 'AsAsyncEnumerable', 'ToList', or 'ToListAsync'. See https://go.microsoft.com/fwlink/?linkid=2101038 for more information.
+[2025-04-03 14:07:26] Error: The LINQ expression 'DbSet<FoodSync>()
+    .Where(f => f.LogTime >= __fiveDaysAgo_0 && __foodSyncs_1
+        .Any(fs => fs.CardNo == f.CardNo && fs.LogTime == f.LogTime))' could not be translated. Either rewrite the query in a form that can be translated, or switch to client evaluation explicitly by inserting a call to 'AsEnumerable', 'AsAsyncEnumerable', 'ToList', or 'ToListAsync'. See https://go.microsoft.com/fwlink/?linkid=2101038 for more information.

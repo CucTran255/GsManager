@@ -261,7 +261,7 @@ namespace GsHoangAnh.Api.RequestBody
         public string PlaceNameVi { get; set; } // Tên địa điểm tiếng Việt
         public string PlaceNameTw { get; set; } // Tên địa điểm tiếng Trung
 
-        public string SupplierCode {get;set;}
+        public string SupplierCode { get; set; }
     }
 
     public class FoodOrderReportSumFHSBody
@@ -274,21 +274,45 @@ namespace GsHoangAnh.Api.RequestBody
 
     public class FoodOrderTemByPlace
     {
-        public string PlaceCode {get;set;}
-        public string PlaceNameVi {get;set;}
-        public string PlaceNameTw {get;set;}
-        public string FoodAndQuantity {get;set;}
-        public string FoodViAndQuantity {get;set;}
-        public string FoodTwAndQuantity {get;set;}
+        public string PlaceCode { get; set; }
+        public string PlaceNameVi { get; set; }
+        public string PlaceNameTw { get; set; }
+        public string FoodAndQuantity { get; set; }
+        public string FoodViAndQuantity { get; set; }
+        public string FoodTwAndQuantity { get; set; }
     }
 
     public class TopFoodOfOrderDateBody
     {
-        public string NameVi {get;set;}
-        public string NameTw {get;set;}
-        public decimal Price {get;set;}        
+        public string NameVi { get; set; }
+        public string NameTw { get; set; }
+        public decimal Price { get; set; }
         public decimal TotalQuantity { get; set; }
         public decimal TotalAmount { get; set; }
     }
 
+    public class FoodOrderListMobile
+    {
+        public string Code { get; set; }
+        public string UserName { get; set; }
+        public string FullNameVi { get; set; }
+        public string FullName { get; set; }
+        public string DepartCode { get; set; }
+        public DateTime? OrderDate { get; set; }
+        public DateTime? CreateDate { get; set; }
+        public byte MealType { get; set; }
+        public byte ActionType { get; set; }
+        public decimal TotalMoney { get; set; }
+        public byte Status { get; set; }
+        public string PlaceCode { get; set; }
+        public string SupplierCode { get; set; }
+        public string DiningTime { get; set; }
+        public string TableCode { get; set; }
+        public string NameVis { get; set; }
+        public string NameTws { get; set; }
+
+        public decimal CountDetail { get; set; }
+        public string DetailProductVi { get; set; }
+        public string DetailProductTw { get; set; }
+    }
 }

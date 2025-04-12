@@ -610,6 +610,140 @@ namespace GsHoangAnh.Api
             }
         }
         //
+         public IEnumerable<FoodOrderPdfBody> FormatFoodOrderNhaAnSQL2V2(string myDate, int mealType, int status, string supplierCode = "")
+        {
+            string sql = @"
+            WITH Numbers AS (
+                    SELECT TOP (1000) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS Number
+                    FROM master.dbo.spt_values  -- nhẹ hơn sys.all_objects
+                ),
+                FilteredOrders AS (
+                    SELECT
+                        fo.Code AS FoodOrderCode,
+                        fo.UserName,
+                        fo.OrderDate,
+                        fo.MealType,
+                        fo.ActionType,
+                        fo.Total,
+                        fo.DiningTime,
+                        fo.FullName AS FullNameTw,
+                        COALESCE(u.FullNameVi, fo.FullName) AS FullName,
+                        fo.Status,
+                        fo.SupplierCode,
+                        c.PhoneCompany,
+                        c.PhoneMobile,
+                        p.Code AS PlaceCode,
+                        p.NameVi AS PlaceNameVi,
+                        p.NameTw AS PlaceNameTw
+                    FROM FoodOrders fo
+                    LEFT JOIN Users u ON u.UserName = fo.UserName
+                    LEFT JOIN Customers c ON c.UserName = fo.UserName
+                    LEFT JOIN Places p ON p.Code = fo.PlaceCode
+                    WHERE 
+                        CONVERT(date, fo.OrderDate) = @myDate 
+                        AND fo.MealType = @mealType 
+                        AND fo.Status = @status
+                        AND fo.SupplierCode = @supplierCode
+                ),
+                ExpandedDetails AS (
+                    SELECT  
+                        fod.FoodId,
+                        fod.OrderCode,
+                        fod.Quantity,
+                        fod.Unit,
+                        CAST(fod.Price AS VARCHAR) AS Price,
+                        f.NameVi AS FoodNameVi,
+                        f.NameTw AS FoodNameTw,
+                        CAST(f.Price AS VARCHAR) AS FoodPrice,
+                        fo.*
+                    FROM FoodOrderDetails fod
+                    INNER JOIN FilteredOrders fo ON fo.FoodOrderCode = fod.OrderCode
+                    LEFT JOIN Foods f ON f.Id = fod.FoodId
+                ),
+                Final AS (
+                    SELECT 
+                        ed.*,
+                        n.Number
+                    FROM ExpandedDetails ed
+                    INNER JOIN Numbers n ON n.Number <= ed.Quantity
+                )
+                SELECT 
+                    FoodOrderCode AS Code,
+                    UserName,
+                    OrderDate,
+                    MealType,
+                    ActionType,
+                    Total,
+                    DiningTime,
+                    FullNameTw,
+                    FullName,
+                    SupplierCode,
+                    PhoneCompany,
+                    PhoneMobile,
+                    OrderCode,
+                    1 AS Quantity,
+                    Unit,
+                    Price,
+                    FoodNameVi,
+                    FoodNameTw,
+                    FoodPrice,
+                    PlaceCode,
+                    PlaceNameVi,
+                    PlaceNameTw
+                FROM Final
+                ORDER BY FoodOrderCode, OrderCode, FoodId, Number;
+
+        ";
+
+            var dt = new DataTable();
+            using (SqlConnection connection = new SqlConnection(connectionString))
+            {
+                SqlCommand command = new SqlCommand(sql, connection);
+                command.Parameters.AddWithValue("@myDate", myDate);
+                command.Parameters.AddWithValue("@mealType", mealType);
+                command.Parameters.AddWithValue("@status", status);
+                command.Parameters.AddWithValue("@supplierCode", supplierCode);
+                connection.Open();
+
+                SqlDataReader reader = command.ExecuteReader();
+                try
+                {
+                    dt.Load(reader);
+                    return dt.Rows.OfType<DataRow>().Select(dr => new FoodOrderPdfBody
+                    {
+                        Code = dr.Field<string>("Code"),
+                        UserName = dr.Field<string>("UserName"),
+                        OrderDate = dr.Field<DateTime>("OrderDate"),
+                        MealType = mealType,
+                        ActionType = dr.Field<byte>("ActionType"),
+                        Total = dr.Field<decimal>("Total"),
+                        DiningTime = dr.Field<string>("DiningTime"),
+                        FullNameTw = dr.Field<string>("FullNameTw"),
+                        FullName = dr.Field<string>("FullName"),
+                        //Status = dr.Field<int>("Status").ToString(), // Chuyển int thành string
+                        SupplierCode = dr.Field<string>("SupplierCode"),
+                        PhoneCompany = dr.Field<string>("PhoneCompany"),
+                        PhoneMobile = dr.Field<string>("PhoneMobile"),
+                        //FoodIds = dr.Field<int>("FoodId").ToString(), // Chuyển FoodId (int) thành string
+                        OrderCodes = dr.Field<string>("OrderCode"),
+                        Quantities = dr.Field<decimal>("Quantity").ToString("0.##"), // Chuyển decimal thành string
+                        Units = dr.Field<string>("Unit"),
+                        Prices = dr.Field<string>("Price"), // Giá đã được CAST thành string trong SQL
+                        FoodNamesVi = dr.Field<string>("FoodNameVi"),
+                        FoodNamesTw = dr.Field<string>("FoodNameTw"),
+                        FoodPrices = dr.Field<string>("FoodPrice"), // Giá thực phẩm đã được CAST thành string trong SQL
+                        PlaceCode = dr.Field<string>("PlaceCode"),
+                        PlaceNameVi = dr.Field<string>("PlaceNameVi"),
+                        PlaceNameTw = dr.Field<string>("PlaceNameTw")
+                    });
+                }
+                finally
+                {
+                    reader.Close();
+                }
+            }
+        }
+
         public IEnumerable<FoodOrderPdfBody> FormatFoodOrderNhaAnSQL2(string myDate, int mealType, int status, string supplierCode = "")
         {
             string sql = @"
@@ -878,7 +1012,8 @@ namespace GsHoangAnh.Api
             GROUP BY CONVERT(date, fo.OrderDate), fo.MealType
             ORDER BY CONVERT(date, fo.OrderDate);";
 
-            if(supplierCode=="EE"){
+            if (supplierCode == "EE")
+            {
                 sql = @"
             SELECT CONVERT(date, fo.OrderDate) as OrderDate, fo.MealType, 
             --SUM(fd.Quantity) as Quantity, 
@@ -913,7 +1048,7 @@ namespace GsHoangAnh.Api
                         OrderDate = dr.Field<DateTime>("OrderDate"),
                         MealType = dr.Field<byte>("MealType"),
                         Quantity = dr.Field<decimal>("Quantity"),
-                        TotalMoney = dr.Field<decimal>("TotalMoney")                        
+                        TotalMoney = dr.Field<decimal>("TotalMoney")
                     });
                 }
                 finally
@@ -981,7 +1116,7 @@ namespace GsHoangAnh.Api
                         PlaceNameTw = dr.Field<string>("PlaceNameTw"),
                         FoodAndQuantity = dr.Field<string>("FoodAndQuantity"),
                         FoodViAndQuantity = dr.Field<string>("FoodViAndQuantity"),
-                        FoodTwAndQuantity = dr.Field<string>("FoodTwAndQuantity"),                      
+                        FoodTwAndQuantity = dr.Field<string>("FoodTwAndQuantity"),
                     });
                 }
                 finally
@@ -1008,7 +1143,8 @@ namespace GsHoangAnh.Api
                 ORDER BY 
                     TotalQuantity DESC;";
 
-            if(supplierCode=="EE"){
+            if (supplierCode == "EE")
+            {
                 sql = @"
                 SELECT F.Id, F.NameVi, F.NameTw, F.Unit, F.Price,
                     SUM(FOD.Quantity) AS TotalQuantity,
@@ -1053,6 +1189,187 @@ namespace GsHoangAnh.Api
                 }
             }
         }
+
+
+        protected IEnumerable<FoodOrderListMobile> FormatFoodOrderListMobile(
+      int skip = 0, int pageSize = 50, string orderDate = "",
+      int? mealType = null, string search = "", string supplierCode = "NA")
+        {
+            string sql = @"
+                WITH OrderedFoodOrders AS (
+                SELECT 
+                    fo.Code, 
+                    fo.UserName, 
+                    ISNULL(u.FullNameVi, '') AS FullNameVi,
+                    fo.FullName, 
+                    fo.DepartCode, 
+                    fo.OrderDate, 
+                    fo.CreateDate, 
+                    fo.MealType, 
+                    fo.ActionType, 
+                    fo.Total AS TotalMoney, 
+                    fo.Status, 
+                    fo.PlaceCode, 
+                    fo.SupplierCode, 
+                    fo.DiningTime, 
+                    fo.TableCode,
+                    ISNULL(NameVis, '') AS NameVis,
+                    ISNULL(NameTws, '') AS NameTws,
+                    ISNULL(CountDetail, 0) AS CountDetail,
+                    ISNULL(DetailProductVi, '') AS DetailProductVi,
+                    ISNULL(DetailProductTw, '') AS DetailProductTw
+                FROM FoodOrders fo
+                LEFT JOIN Users u ON fo.UserName = u.UserName
+                OUTER APPLY (
+                    SELECT 
+                        -- Tổng số lượng món ăn
+                        SUM(fod.Quantity) AS CountDetail,
+
+                        -- Danh sách món ăn tiếng Việt
+                        STRING_AGG(
+                            CASE 
+                                WHEN fod.Quantity > 1 
+                                THEN CONCAT(CAST(fod.Quantity AS INT), ' x ', f.NameVi)  
+                                ELSE f.NameVi
+                            END, 
+                            ', '
+                        ) AS NameVis,
+
+                        -- Danh sách món ăn tiếng Trung
+                        STRING_AGG(
+                            CONCAT(f.NameTw, ' (', fod.Price, ' x ', CAST(fod.Quantity AS INT), ')'),
+                            ', '
+                        ) AS NameTws,
+
+                        -- Chi tiết sản phẩm (Việt)
+                        STRING_AGG(
+                            CONCAT(f.NameVi, ' x ', CAST(fod.Quantity AS INT), ' = ', CAST(fod.Quantity * fod.Price AS INT)), 
+                            ', '
+                        ) AS DetailProductVi,
+
+                        -- Chi tiết sản phẩm (Trung)
+                        STRING_AGG(
+                            CONCAT(f.NameTw, ' x ', CAST(fod.Quantity AS INT), ' = ', CAST(fod.Quantity * fod.Price AS INT)), 
+                            ', '
+                        ) AS DetailProductTw
+                    FROM FoodOrderDetails fod
+                    LEFT JOIN Foods f ON fod.FoodId = f.Id
+                    WHERE fod.OrderCode = fo.Code
+                ) AS OrderDetails
+                WHERE (@orderDate IS NULL OR CAST(fo.OrderDate AS DATE) = @orderDate)
+                AND (@search IS NULL OR @search = '' 
+                    OR fo.UserName LIKE '%' + COALESCE(@search, '') + '%'
+                    OR fo.Code LIKE '%' + COALESCE(@search, '') + '%')
+                AND (@mealType IS NULL OR fo.MealType = @mealType)
+                AND (@supplierCode IS NULL OR fo.SupplierCode = @supplierCode)
+            )
+            SELECT * 
+            FROM OrderedFoodOrders
+            ORDER BY OrderDate
+            OFFSET @skip ROWS FETCH NEXT @pageSize ROWS ONLY;
+
+    ";
+
+            var dt = new DataTable();
+            using (SqlConnection connection = new SqlConnection(connectionString))
+            {
+                SqlCommand command = new SqlCommand(sql, connection);
+                command.Parameters.AddWithValue("@skip", skip);
+                command.Parameters.AddWithValue("@pageSize", pageSize);
+                command.Parameters.AddWithValue("@orderDate", string.IsNullOrEmpty(orderDate) ? (object)DBNull.Value : orderDate);
+                command.Parameters.AddWithValue("@search", string.IsNullOrEmpty(search) ? (object)DBNull.Value : search);
+                command.Parameters.AddWithValue("@mealType", mealType.HasValue ? (object)mealType.Value : DBNull.Value);
+                command.Parameters.AddWithValue("@supplierCode", string.IsNullOrEmpty(supplierCode) ? (object)DBNull.Value : supplierCode);
+
+                connection.Open();
+                SqlDataReader reader = command.ExecuteReader();
+
+                try
+                {
+                    dt.Load(reader);
+                    return dt.Rows.OfType<DataRow>().Select(dr => new FoodOrderListMobile
+                    {
+                        Code = dr.Field<string>("Code") ?? "",
+                        UserName = dr.Field<string>("UserName") ?? "",
+                        FullNameVi = dr.Field<string>("FullNameVi") ?? "",
+                        FullName = dr.Field<string>("FullName") ?? "",
+                        DepartCode = dr.Field<string>("DepartCode") ?? "",
+                        OrderDate = dr.Field<DateTime>("OrderDate"),
+                        CreateDate = dr.IsNull("CreateDate") ? (DateTime?)null : dr.Field<DateTime>("CreateDate"),
+                        MealType = dr.Field<byte>("MealType"),
+                        ActionType = dr.Field<byte>("ActionType"),
+                        TotalMoney = dr.Field<decimal>("TotalMoney"),
+                        Status = dr.Field<byte>("Status"),
+                        PlaceCode = dr.Field<string>("PlaceCode") ?? "",
+                        SupplierCode = dr.Field<string>("SupplierCode") ?? "",
+                        DiningTime = dr.Field<string>("DiningTime") ?? "",
+                        TableCode = dr.Field<string>("TableCode") ?? "",
+                        NameVis = dr.Field<string>("NameVis") ?? "",
+                        NameTws = dr.Field<string>("NameTws") ?? "",
+                        CountDetail = dr.Field<decimal?>("CountDetail") ?? 0,
+                        DetailProductVi = dr.Field<string>("DetailProductVi") ?? "",
+                        DetailProductTw = dr.Field<string>("DetailProductTw") ?? ""
+                    });
+                }
+                finally
+                {
+                    reader.Close();
+                }
+            }
+
+        //     string sqlTemp = @"
+        //     WITH OrderedFoodOrders AS (
+        //     SELECT 
+        //         fo.Code, 
+        //         fo.UserName, 
+        //         ISNULL(u.FullNameVi, '') AS FullNameVi,
+        //         fo.FullName, 
+        //         fo.DepartCode, 
+        //         fo.OrderDate, 
+        //         fo.CreateDate, 
+        //         fo.MealType, 
+        //         fo.ActionType, 
+        //         fo.Total AS TotalMoney, 
+        //         fo.Status, 
+        //         fo.PlaceCode, 
+        //         fo.SupplierCode, 
+        //         fo.DiningTime, 
+        //         fo.TableCode,
+        //         ISNULL(NameVis, '') AS NameVis,
+        //         ISNULL(NameTws, '') AS NameTws
+        //     FROM FoodOrders fo
+        //     LEFT JOIN Users u ON fo.UserName = u.UserName
+        //     OUTER APPLY (
+        //         SELECT 
+        //             STRING_AGG(
+        //                 CASE 
+        //                     WHEN fod.Quantity > 1 
+        //                     THEN CONCAT(CAST(fod.Quantity AS INT), ' x ', f.NameVi)  
+        //                     ELSE f.NameVi
+        //                 END, 
+        //                 ', '
+        //             ) AS NameVis,
+        //             STRING_AGG(
+        //                 CONCAT(f.NameTw, ' (', fod.Price, ' x ', CAST(fod.Quantity AS INT), ')'),
+        //                 ', '
+        //             ) AS NameTws
+        //         FROM FoodOrderDetails fod
+        //         LEFT JOIN Foods f ON fod.FoodId = f.Id
+        //         WHERE fod.OrderCode = fo.Code
+        //     ) AS OrderDetails
+        //     WHERE (@orderDate IS NULL OR CAST(fo.OrderDate AS DATE) = @orderDate)
+        //     AND (@search IS NULL OR @search = '' 
+        //         OR fo.UserName LIKE '%' + COALESCE(@search, '') + '%'
+        //         OR fo.Code LIKE '%' + COALESCE(@search, '') + '%')
+        //     AND (@mealType IS NULL OR fo.MealType = @mealType)
+        //     AND (@supplierCode IS NULL OR fo.SupplierCode = @supplierCode)
+        // )
+        // SELECT * 
+        // FROM OrderedFoodOrders
+        // ORDER BY OrderDate
+        // OFFSET @skip ROWS FETCH NEXT @pageSize ROWS ONLY;";
+        }
+
 
     }
 }

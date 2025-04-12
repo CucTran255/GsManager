@@ -457,4 +457,43 @@ namespace GsHoangAnh.Api.Models
         ElectForm = 8, //將 STATUS=2 轉換為 STATUS=8（從 APP 同步到 電子表單 時）。
 
     }
+
+    [GsEnum]
+    public enum ReasonCard : byte
+    {
+        [Display(Name = "Quên thẻ/識別證忘攜帶")]
+        A = 1,
+
+        [Display(Name = "Mất thẻ/識別證遺失")]
+        B = 2,
+
+        [Display(Name = "Hỏng thẻ/識別證無法使用")]
+        C = 3,
+    }
+
+    [GsEnum]
+    public enum CompanyInfo : byte
+    {
+        [Display(Name = "LG-河静鋼鐵")]
+        LG = 1,
+
+        [Display(Name = "LT-山陽港")]
+        LT = 2,
+
+        [Display(Name = "LP-明德基金")]
+        LP = 3,
+    }
+
+     [GsEnum]
+    public enum StatusCard : byte
+    {
+        [Display(Name = "Lưu trữ/存儲")]
+        TempStorage = 1,
+
+        [Display(Name = "Phát thẻ/發卡")]
+        StartCard = 2,
+
+        [Display(Name = "Nhận lại thẻ/回收卡")]
+        EndCard = 3,
+    }
 }

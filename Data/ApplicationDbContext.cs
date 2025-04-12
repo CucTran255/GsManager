@@ -176,6 +176,10 @@ namespace GsHoangAnh.Api.Data
 
             //========================================================================
             //Khai báo khóa đôi cho 1 table
+
+            builder.Entity<FoodSync>()
+            .HasKey(f => new { f.LogTime, f.CardNo }); // Tạo khóa kết hợp cho LogTime và CardNo
+
             //     builder.Entity<FoodOrderDetail>()
             //    .HasKey(e => new { e.FoodId, e.FoodOrder });
 
@@ -243,6 +247,8 @@ namespace GsHoangAnh.Api.Data
         public DbSet<FoodLog> FoodLogs { get; set; }
         public DbSet<FoodSupplier> FoodSuppliers { get; set; }
 
+        public DbSet<FoodSync> FoodSyncs { get; set; }
+
         //CEMS
         public DbSet<CemsFactory> CemsFactories { get; set; }
         public DbSet<CemsCheckTemp> CemsCheckTemps { get; set; }
@@ -253,6 +259,10 @@ namespace GsHoangAnh.Api.Data
         //public DbSet<IncidentReport> IncidentReports { get; set; } //thay thế bên options
         public DbSet<IncidentRpCheck> IncidentRpChecks { get; set; }
 
+        //other
+        public DbSet<Wedding> Weddings { get; set; }
 
+        //HR
+        public DbSet<HrCard> HrCards { get; set; }
     }
 }

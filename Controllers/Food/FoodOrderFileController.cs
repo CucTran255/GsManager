@@ -221,6 +221,148 @@ namespace GsHoangAnh.Api
         /// <param name="supplierCode"></param>
         /// <returns></returns>
         [HttpGet("pdfListOne")]
+        public async Task<IActionResult> ExportPdfSingleV2(DateTime? myDate = null, DateTime? to = null,
+                                    int mealType = 2, ActionType? actionType = null, int status = 2, string supplierCode = "NA")
+        {
+            try
+            {
+                if (!myDate.HasValue)
+                    myDate = DateTime.Now;
+
+                var billsRaw = FormatFoodOrderNhaAnSQL2V2(myDate.Value.ToString("yyyy-MM-dd"), mealType, status, supplierCode).ToList();
+
+                if (billsRaw.Count == 0)
+                {
+                    return Error(new
+                    {
+                        Message = "Không có dữ liệu để xuất.",
+                        myDate = myDate
+                    });
+                }
+
+                // ✅ Gom nhóm lại để loại bỏ trùng do nhân bản Quantity
+                var groupedBills = billsRaw
+                    .GroupBy(b => new { b.Code, b.UserName }) // nhóm theo Code hoặc OrderCode cũng được tùy theo bạn
+                    .Select(g =>
+                    {
+                        var first = g.First();
+                        first.FoodNamesVi = string.Join("; ", g.Select(x => x.FoodNamesVi).Distinct());
+                        return first;
+                    }).ToList();
+
+                PdfDocument document = new PdfDocument();
+                double pageWidth = XUnit.FromInch(3.25);
+                int marginLeft = 15;
+                int initialYPosition = 5;
+
+                XFont fontTitle = new XFont("Times New Roman", 10, XFontStyle.Bold);
+                XFont fontContent = new XFont("Times New Roman", 12, XFontStyle.Regular);
+
+                List<string> SplitTextToFit(string text, XFont font, XGraphics gfx, double maxWidth)
+                {
+                    List<string> lines = new List<string>();
+                    string[] words = text.Split(' ');
+                    string currentLine = "";
+
+                    foreach (var word in words)
+                    {
+                        string testLine = (currentLine.Length == 0) ? word : currentLine + " " + word;
+                        var size = gfx.MeasureString(testLine, font);
+
+                        if (size.Width > maxWidth)
+                        {
+                            lines.Add(currentLine);
+                            currentLine = word;
+                        }
+                        else
+                        {
+                            currentLine = testLine;
+                        }
+                    }
+
+                    if (!string.IsNullOrEmpty(currentLine))
+                    {
+                        lines.Add(currentLine);
+                    }
+
+                    return lines;
+                }
+
+                PdfPage tempPage = document.AddPage();
+                XGraphics gfxTemp = XGraphics.FromPdfPage(tempPage);
+
+                foreach (var bill in groupedBills)
+                {
+                    int yPosition = initialYPosition;
+
+                    // ✅ Tách trước & tính dòng một lần duy nhất
+                    var foodItems = bill.FoodNamesVi?.Split(';') ?? Array.Empty<string>();
+                    var allLines = new List<List<string>>();
+                    int totalLines = 8; // thông tin đầu
+
+                    foreach (var item in foodItems)
+                    {
+                        var lines = SplitTextToFit(item.Trim(), fontContent, gfxTemp, pageWidth - 2 * marginLeft);
+                        allLines.Add(lines);
+                        totalLines += lines.Count;
+                    }
+
+                    double pageHeight = initialYPosition + (totalLines * 10) + 30;
+
+                    PdfPage pdfPage = document.AddPage();
+                    pdfPage.Width = pageWidth;
+                    pdfPage.Height = XUnit.FromPoint(pageHeight);
+
+                    XGraphics gfx = XGraphics.FromPdfPage(pdfPage);
+
+                    var typeMealName = (bill.MealType == 1) ? "Bữa sáng" :
+                                       (bill.MealType == 2) ? "Bữa trưa" : "Bữa tối";
+
+                    gfx.DrawString($"Mã NV: {bill.UserName}", fontContent, XBrushes.Black, new XRect(marginLeft, yPosition, pdfPage.Width - marginLeft, 10), XStringFormats.TopLeft);
+                    yPosition += 15;
+                    gfx.DrawString($"Tên NV: {bill.FullName}", fontContent, XBrushes.Black, new XRect(marginLeft, yPosition, pdfPage.Width - marginLeft, 10), XStringFormats.TopLeft);
+                    yPosition += 15;
+                    gfx.DrawString($"Ngày: {bill.OrderDate:yyyy-MM-dd} {bill.DiningTime}", fontContent, XBrushes.Black, new XRect(marginLeft, yPosition, pdfPage.Width - marginLeft, 10), XStringFormats.TopLeft);
+                    yPosition += 15;
+                    gfx.DrawString($"Bữa ăn: {typeMealName}", fontContent, XBrushes.Black, new XRect(marginLeft, yPosition, pdfPage.Width - marginLeft, 10), XStringFormats.TopLeft);
+                    yPosition += 15;
+                    gfx.DrawString($"Địa điểm: {bill.PlaceCode}", fontContent, XBrushes.Black, new XRect(marginLeft, yPosition, pdfPage.Width - marginLeft, 10), XStringFormats.TopLeft);
+                    yPosition += 15;
+
+                    gfx.DrawString("Món ăn:", fontContent, XBrushes.Black, new XRect(marginLeft, yPosition, pdfPage.Width - marginLeft, 10), XStringFormats.TopLeft);
+                    yPosition += 15;
+
+                    foreach (var lines in allLines)
+                    {
+                        foreach (var line in lines)
+                        {
+                            gfx.DrawString(line, fontContent, XBrushes.Black, new XRect(marginLeft, yPosition, pdfPage.Width - marginLeft, 10), XStringFormats.TopLeft);
+                            yPosition += 12;
+                        }
+                    }
+
+                    yPosition += 15;
+                }
+
+                document.Pages.Remove(tempPage);
+
+                MemoryStream stream = new MemoryStream();
+                document.Save(stream, false);
+                stream.Position = 0;
+
+                return File(stream.ToArray(), "application/pdf", $"thermal-order-list-{DateTime.Now:yyyy-MM-dd-HHmm}.pdf");
+            }
+            catch (Exception ex)
+            {
+                return Json(new
+                {
+                    error = true,
+                    Message = ex.Message,
+                    Detail = ex
+                });
+            }
+        }
+
         public async Task<IActionResult> ExportPdfSingle(DateTime? myDate = null, DateTime? to = null,
                                         int mealType = 2, ActionType? actionType = null, int status = 2, string supplierCode = "NA")
         {
@@ -899,7 +1041,7 @@ namespace GsHoangAnh.Api
                     to = (DateTime.Now);
                 }
 
-                var query = FormatTopFoodOfOrderDate(from.Value.ToString("yyyy-MM-dd"), to.Value.ToString("yyyy-MM-dd"),2, supplierCode).ToList();
+                var query = FormatTopFoodOfOrderDate(from.Value.ToString("yyyy-MM-dd"), to.Value.ToString("yyyy-MM-dd"), 2, supplierCode).ToList();
                 if (query.Count == 0)
                 {
                     return Error(new
@@ -1031,7 +1173,7 @@ namespace GsHoangAnh.Api
                         worksheet.Range("A" + endRow + ":F" + endRow).Merge();
 
                         var tt1 = worksheet.Cells("A" + endRow);
-                        tt1.Value = string.Format("Thời gian: từ {0} đến {1}",from.Value.ToString("yyyy-MM-dd"), to.Value.ToString("yyyy-MM-dd"));
+                        tt1.Value = string.Format("Thời gian: từ {0} đến {1}", from.Value.ToString("yyyy-MM-dd"), to.Value.ToString("yyyy-MM-dd"));
                         tt1.Style.Alignment.SetHorizontal(XLAlignmentHorizontalValues.Center);
                         tt1.Style.Alignment.SetVertical(XLAlignmentVerticalValues.Center);
                         //tt1.Style.Font.Bold = true;

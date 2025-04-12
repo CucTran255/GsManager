@@ -24,7 +24,7 @@ namespace GsHoangAnh.Api.Models
         public string Unit { get; set; }
 
         public decimal Quantity { get; set; }
-        
+
         public decimal Price { get; set; }
 
         [MaxLength(300)]
@@ -39,7 +39,7 @@ namespace GsHoangAnh.Api.Models
         /// Nhà cung cấp
         /// </summary>
         [MaxLength(4)]
-        public string SupplierCode { get; set; }        
+        public string SupplierCode { get; set; }
 
         [ForeignKey("SupplierCode")]
         public virtual FoodSupplier FoodSupplier { get; set; }
@@ -68,5 +68,36 @@ namespace GsHoangAnh.Api.Models
         public virtual ICollection<FoodOrder> Orders { get; set; }
         public virtual ICollection<Customer> Customers { get; set; }
     }
+
+    public class FoodSync
+    {
+        public DateTime LogTime { get; set; }
+
+        [MaxLength(20)]
+        public string CardNo { get; set; }
+
+        [MaxLength(20)]
+        public string PsnName { get; set; }
+
+        [MaxLength(20)]
+        public string CtrlNo { get; set; }
+
+        [MaxLength(20)]
+        public string CtrlName { get; set; }
+
+        [MaxLength(7)]
+        public string Other { get; set; }
+
+        public DateTime DateCreated { get; set; }
+
+        [MaxLength(1)]
+        public string Flag { get; set; }
+
+        public DateTime TransferTime { get; set; }
+
+        [MaxLength(10)]
+        public string UserName { get; set; }
+    }
+
 
 }

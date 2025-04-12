@@ -682,6 +682,24 @@ namespace GsHoangAnh.Api
             });
         }
 
+        protected IQueryable<Object> FormatFoodSync(IQueryable<FoodSync> query)
+        {
+            return query.Select(model => new
+            {
+                LogTime = model.LogTime,
+                CardNo = model.CardNo,
+                PsnName = model.PsnName,
+                CtrlNo = model.CtrlNo,
+                CtrlName = model.CtrlName,
+                Other = model.Other,
+                DateCreated = model.DateCreated,
+                //
+                Flag = model.Flag,
+                TransferTime = model.TransferTime,
+                UserName = model.UserName
+            });
+        }
+
         #region CEMS
         protected IQueryable<Object> FormatCemsFactory(IQueryable<CemsFactory> query)
         {
@@ -803,6 +821,49 @@ namespace GsHoangAnh.Api
                 DepartCode = model.DepartCode,
                 DepartName = model.DepartName,
                 Images = model.Images
+            });
+        }
+
+        #endregion
+
+        #region HR
+        protected IQueryable<Object> FormatHrCard(IQueryable<HrCard> query)
+        {
+            return query.Select(model => new
+            {
+                Id = model.Id,
+                UserName = model.UserName,
+                FullName = model.FullName,
+                CardNumber = model.CardNumber,
+                CompanyCode = model.CompanyCode,
+                DepartmentCode = model.DepartmentCode,
+                DepartmentName = model.DepartmentName,
+                CardStartDate = model.CardStartDate,
+                CardEndDate = model.CardEndDate,
+                CreateDate = model.CreateDate,
+                Creator = model.Creator,
+                CreatorName = model.CreatorName,
+                ReasonCard = model.ReasonCard,
+                Updater = model.Updater,
+                UpdaterName = model.UpdaterName,
+                Description = model.Description,
+                StatusCard = model.StatusCard,
+                PhoneNumber = model.PhoneNumber,
+                HrSeen = model.HrSeen
+            });
+        }
+        #endregion
+        #region other
+        protected IQueryable<Object> FormatWedding(IQueryable<Wedding> query)
+        {
+            return query.Select(item => new
+            {
+                Id = item.Id,
+                FullName = item.FullName,
+                Phone = item.Phone,
+                Position = item.Position,
+                Quantity = item.Quantity,
+                JoinDate = item.JoinDate
             });
         }
         #endregion

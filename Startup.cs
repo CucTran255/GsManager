@@ -181,6 +181,7 @@ namespace GsHoangAnh.Api
             services.AddScoped<OptionService>();
             services.AddScoped<UploadService>();
             services.AddScoped<ConnectServerService>();
+            services.AddScoped<SyncNotifyService>();
 
             //permission handle
             services.AddScoped<IAuthorizationHandler, GsCapAuthorizationHandler>();
