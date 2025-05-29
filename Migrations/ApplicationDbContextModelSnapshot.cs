@@ -887,6 +887,79 @@ namespace GsManager.Migrations
                     b.ToTable("HrCards");
                 });
 
+            modelBuilder.Entity("GsHoangAnh.Api.Models.HrEdu10", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("CreateDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Creator")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("CreatorName")
+                        .HasMaxLength(55)
+                        .HasColumnType("nvarchar(55)");
+
+                    b.Property<string>("DocId")
+                        .HasMaxLength(15)
+                        .HasColumnType("nvarchar(15)");
+
+                    b.Property<string>("Members")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SentDeparts")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Signer")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("SignerName")
+                        .HasMaxLength(55)
+                        .HasColumnType("nvarchar(55)");
+
+                    b.Property<string>("Subject")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("HrEdu10s");
+                });
+
+            modelBuilder.Entity("GsHoangAnh.Api.Models.HrEdu10Detail", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(22)
+                        .HasColumnType("nvarchar(22)");
+
+                    b.Property<string>("HrEdu10Code")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("NameTw")
+                        .HasMaxLength(2500)
+                        .HasColumnType("nvarchar(2500)");
+
+                    b.Property<string>("NameVi")
+                        .HasMaxLength(4024)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.HasKey("Code");
+
+                    b.HasIndex("HrEdu10Code");
+
+                    b.ToTable("HrEdu10Details");
+                });
+
             modelBuilder.Entity("GsHoangAnh.Api.Models.IncidentRpCheck", b =>
                 {
                     b.Property<string>("Code")
@@ -1797,6 +1870,15 @@ namespace GsManager.Migrations
                     b.Navigation("FoodOrder");
                 });
 
+            modelBuilder.Entity("GsHoangAnh.Api.Models.HrEdu10Detail", b =>
+                {
+                    b.HasOne("GsHoangAnh.Api.Models.HrEdu10", "HrEdu10")
+                        .WithMany("Details")
+                        .HasForeignKey("HrEdu10Code");
+
+                    b.Navigation("HrEdu10");
+                });
+
             modelBuilder.Entity("GsHoangAnh.Api.Models.Log", b =>
                 {
                     b.HasOne("GsHoangAnh.Api.Models.ApplicationUser", "Creator")
@@ -1964,6 +2046,11 @@ namespace GsManager.Migrations
                     b.Navigation("Foods");
 
                     b.Navigation("Orders");
+                });
+
+            modelBuilder.Entity("GsHoangAnh.Api.Models.HrEdu10", b =>
+                {
+                    b.Navigation("Details");
                 });
 
             modelBuilder.Entity("GsHoangAnh.Api.Models.ManagerSend", b =>

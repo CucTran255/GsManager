@@ -229,9 +229,9 @@ namespace GsHoangAnh.Api
                 if (!myDate.HasValue)
                     myDate = DateTime.Now;
 
-                var billsRaw = FormatFoodOrderNhaAnSQL2V2(myDate.Value.ToString("yyyy-MM-dd"), mealType, status, supplierCode).ToList();
+                var groupedBills = FormatFoodOrderNhaAnSQL2V2(myDate.Value.ToString("yyyy-MM-dd"), mealType, status, supplierCode).ToList();
 
-                if (billsRaw.Count == 0)
+                if (groupedBills.Count == 0)
                 {
                     return Error(new
                     {
@@ -240,15 +240,15 @@ namespace GsHoangAnh.Api
                     });
                 }
 
-                // ✅ Gom nhóm lại để loại bỏ trùng do nhân bản Quantity
-                var groupedBills = billsRaw
-                    .GroupBy(b => new { b.Code, b.UserName }) // nhóm theo Code hoặc OrderCode cũng được tùy theo bạn
-                    .Select(g =>
-                    {
-                        var first = g.First();
-                        first.FoodNamesVi = string.Join("; ", g.Select(x => x.FoodNamesVi).Distinct());
-                        return first;
-                    }).ToList();
+                // // ✅ Gom nhóm lại để loại bỏ trùng do nhân bản Quantity
+                // var groupedBills = billsRaw
+                //     .GroupBy(b => new { b.Code, b.UserName })
+                //     .Select(g =>
+                //     {
+                //         var first = g.First();
+                //         first.FoodNamesVi = string.Join("; ", g.Select(x => x.FoodNamesVi).Distinct());
+                //         return first;
+                //     }).ToList();
 
                 PdfDocument document = new PdfDocument();
                 double pageWidth = XUnit.FromInch(3.25);
@@ -291,6 +291,8 @@ namespace GsHoangAnh.Api
                 PdfPage tempPage = document.AddPage();
                 XGraphics gfxTemp = XGraphics.FromPdfPage(tempPage);
 
+                int totalPages = 0;
+
                 foreach (var bill in groupedBills)
                 {
                     int yPosition = initialYPosition;
@@ -307,7 +309,7 @@ namespace GsHoangAnh.Api
                         totalLines += lines.Count;
                     }
 
-                    double pageHeight = initialYPosition + (totalLines * 10) + 30;
+                    double pageHeight = initialYPosition + (totalLines * 12) + 30; // Điều chỉnh độ cao của trang
 
                     PdfPage pdfPage = document.AddPage();
                     pdfPage.Width = pageWidth;
@@ -342,6 +344,7 @@ namespace GsHoangAnh.Api
                     }
 
                     yPosition += 15;
+                    totalPages++; // Đếm số trang đã tạo
                 }
 
                 document.Pages.Remove(tempPage);
@@ -349,6 +352,8 @@ namespace GsHoangAnh.Api
                 MemoryStream stream = new MemoryStream();
                 document.Save(stream, false);
                 stream.Position = 0;
+
+                Console.WriteLine($"Tổng số trang đã tạo: {totalPages}");
 
                 return File(stream.ToArray(), "application/pdf", $"thermal-order-list-{DateTime.Now:yyyy-MM-dd-HHmm}.pdf");
             }
@@ -363,8 +368,9 @@ namespace GsHoangAnh.Api
             }
         }
 
+        [HttpGet("pdfListOne2")]
         public async Task<IActionResult> ExportPdfSingle(DateTime? myDate = null, DateTime? to = null,
-                                        int mealType = 2, ActionType? actionType = null, int status = 2, string supplierCode = "NA")
+                                                int mealType = 2, ActionType? actionType = null, int status = 2, string supplierCode = "NA")
         {
             try
             {

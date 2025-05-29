@@ -118,6 +118,50 @@ namespace GsHoangAnh.Api
             }
         }
 
+        [HttpGet("send")]
+        public async Task<IActionResult> SendNotify(string content = "đây là tin báo test", int id = 2, bool multi = false)
+        {
+            try
+            {
+                if (multi)
+                {
+                    var notifies = new List<NotifyDto>
+                        {
+                            new NotifyDto { Body = "這是推播通知編號01。", UserName = "VNW0014502" },
+                            new NotifyDto { Body = "這是推播通知編號01。", UserName = "VNW0012055" },
+                            new NotifyDto { Body = "這是推播通知編號01。", UserName = "VNW0001857" },
+                            new NotifyDto { Body = "這是推播通知編號01。", UserName = "VNW0014300" },
+                        };
+                    for (int i = 2; i < 70; i++)
+                    {
+                        notifies.Add(new NotifyDto { Body = i + "這是推播通知編號VNW0014502", UserName = "VNW0001243" });
+                        notifies.Add(new NotifyDto { Body = i + "這是推播通知編號VNW0014300", UserName = "VNW0014300" });
+                        notifies.Add(new NotifyDto { Body = i + "這是推播通知編號VNW0012055", UserName = "VNW0012055" });
+                        notifies.Add(new NotifyDto { Body = i + "這是推播通知編號VNW0001857", UserName = "VNW0001857" });
+                    }
+                    await SendNotificationMultiAsync(notifies);
+                }
+                else
+                    await SendNotificationAsync("FHS-VN Notify",
+                                            string.Format(content),
+                                            "link/id",
+                                            new[] { id });
+                return Ok(new
+                {
+                    Message = "Send notification success!",
+                    Date = DateTime.Now
+                });
+            }
+            catch (Exception ex)
+            {
+                return Error(new
+                {
+                    Message = ex.Message,
+                    Detail = ex
+                });
+            }
+        }
+
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] HrCard model)
         {
@@ -379,9 +423,9 @@ namespace GsHoangAnh.Api
                         worksheet.Cell(endRow, 2).Value = query[index - 1].UserName;
                         worksheet.Cell(endRow, 3).Value = query[index - 1].FullName;
                         worksheet.Cell(endRow, 4).Value = query[index - 1].CardNumber;
-                        worksheet.Cell(endRow, 5).Value = (query[index - 1].ReasonCard==ReasonCard.A?"A.Quên mang thẻ\nA.識別證忘攜帶":query[index - 1].ReasonCard==ReasonCard.B?"B.Mất, hư thẻ\nB.識別證遺失":"C.Thẻ không thể sử dụng được\nC.識別證無法使用");
+                        worksheet.Cell(endRow, 5).Value = (query[index - 1].ReasonCard == ReasonCard.A ? "A.Quên mang thẻ\nA.識別證忘攜帶" : query[index - 1].ReasonCard == ReasonCard.B ? "B.Mất, hư thẻ\nB.識別證遺失" : "C.Thẻ không thể sử dụng được\nC.識別證無法使用");
                         worksheet.Cell(endRow, 6).Value = (query[index - 1].CardEndDate).ToString("yyyy/MM/dd HH:mm");
-                        worksheet.Cell(endRow, 7).Value = string.Format("'{0}",query[index - 1].PhoneNumber);
+                        worksheet.Cell(endRow, 7).Value = string.Format("'{0}", query[index - 1].PhoneNumber);
                     }
 
                     using (var stream = new MemoryStream())

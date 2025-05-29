@@ -54,7 +54,7 @@ namespace GsHoangAnh.Api.RequestBody
 
         public string UserName { get; set; }
 
-        public DateTime Birthday { get; set; }
+        public DateTime? Birthday { get; set; }
 
         public string DepartmentCode { get; set; }
 

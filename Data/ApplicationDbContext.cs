@@ -123,6 +123,15 @@ namespace GsHoangAnh.Api.Data
                 .IsRequired()
                 .OnDelete(DeleteBehavior.Cascade);
 
+            // builder.Entity<HrEdu10User>()
+            //     .HasKey(u => u.Code);
+
+            // builder.Entity<HrEdu10User>()
+            //     .HasOne(u => u.HrEdu10)
+            //     .WithOne(h => h.Users)
+            //     .HasForeignKey<HrEdu10User>(u => u.Code)
+            //     .OnDelete(DeleteBehavior.Cascade);  // hoặc .Restrict nếu không muốn xóa lan
+
             // builder.Entity<ApplicationUser>()
             //     .HasMany(e => e.Healths)
             //     .WithOne(e => e.User)
@@ -264,5 +273,9 @@ namespace GsHoangAnh.Api.Data
 
         //HR
         public DbSet<HrCard> HrCards { get; set; }
+
+        //HR 202505
+        public DbSet<HrEdu10> HrEdu10s { get; set; }
+        public DbSet<HrEdu10Detail> HrEdu10Details { get; set; }
     }
 }

@@ -28,8 +28,10 @@ using Microsoft.IdentityModel.Tokens;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
 using GsHoangAnh.Api.Hubs;
-using Microsoft.AspNetCore.Hosting; 
-using Microsoft.Extensions.Hosting; 
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Hosting;
+using Redsand.Site.Services;
+using Microsoft.AspNetCore.SignalR;
 
 namespace GsHoangAnh.Api
 {
@@ -42,7 +44,7 @@ namespace GsHoangAnh.Api
             this.configuration = configuration;
             this.env = env;
         }
- 
+
 
         // This method gets called by the runtime. Use this method to add services to the container.
         public void ConfigureServices(IServiceCollection services)
@@ -69,7 +71,7 @@ namespace GsHoangAnh.Api
                                 builder.EnableRetryOnFailure(5, TimeSpan.FromSeconds(10), null);
                             }
                     ));
-                    
+
             IdentityBuilder builder = services.AddIdentityCore<ApplicationUser>(options =>
             {
                 // Password settings
@@ -138,11 +140,13 @@ namespace GsHoangAnh.Api
             }
             services.AddControllers(options => options.SuppressOutputFormatterBuffering = true);
 
-            services.AddControllersWithViews(options => options.EnableEndpointRouting = false);
-            services.AddRazorPages();
+
             services.AddSignalR(hubOptions =>
             {
                 hubOptions.MaximumReceiveMessageSize = 32768;
+                // Giữ kết nối lâu hơn, tránh server đóng kết nối sớm
+                hubOptions.KeepAliveInterval = TimeSpan.FromMinutes(1);  // gửi ping 1 phút 1 lần (mặc định 15s)
+                hubOptions.ClientTimeoutInterval = TimeSpan.FromMinutes(2); // client timeout sau 2 phút (mặc định 30s)
             }).AddJsonProtocol(options =>
                 {
                     options.PayloadSerializerOptions.WriteIndented = false;
@@ -152,15 +156,20 @@ namespace GsHoangAnh.Api
             .AddNewtonsoftJson(options =>
                    options.SerializerSettings.ContractResolver =
                       new CamelCasePropertyNamesContractResolver());
-            services.AddMvc(options => options.EnableEndpointRouting = false);
-             services.AddAuthorization(options =>
-            {
-                options.AddPolicy("GsCheckCap", policy =>
-                   policy.Requirements.Add(new GsCapAuthorizationRequirement()));
+            services.AddControllersWithViews(options => options.EnableEndpointRouting = false);
+            //services.AddMvc(options => options.EnableEndpointRouting = false);
+            services.AddControllersWithViews(); // enable endpoint routing mặc định
+            services.AddRazorPages();
+            //services.AddMvc();
 
-                options.AddPolicy("GsLicense", policy =>
-                   policy.Requirements.Add(new GsLicenseRequirement()));
-            });
+            services.AddAuthorization(options =>
+           {
+               options.AddPolicy("GsCheckCap", policy =>
+                  policy.Requirements.Add(new GsCapAuthorizationRequirement()));
+
+               options.AddPolicy("GsLicense", policy =>
+                  policy.Requirements.Add(new GsLicenseRequirement()));
+           });
 
             // configuration
             services.Configure<AppSettings>(configuration);
@@ -182,6 +191,9 @@ namespace GsHoangAnh.Api
             services.AddScoped<UploadService>();
             services.AddScoped<ConnectServerService>();
             services.AddScoped<SyncNotifyService>();
+            services.AddScoped<MessageService>();
+            services.AddSingleton<IUserIdProvider, NameUserIdProvider>();
+
 
             //permission handle
             services.AddScoped<IAuthorizationHandler, GsCapAuthorizationHandler>();
@@ -255,10 +267,10 @@ namespace GsHoangAnh.Api
             app.UseAuthorization();
 
 
-            app.UseSignalR(routes =>
-            {
-                routes.MapHub<MessageHub>("/messagehub");
-            });
+            // app.UseSignalR(routes =>
+            // {
+            //     routes.MapHub<MessageHub>("/messagehub");
+            // });
 
 
 
@@ -293,9 +305,11 @@ namespace GsHoangAnh.Api
                            //        pattern: "{controller}/{action=Index}/{id?}");
 
                            endpoints.MapControllerRoute(
-                               name: "token",
-                               pattern: "token",
-                               defaults: new { controller = "token", action = "generate" });
+                              name: "token",
+                              pattern: "token",
+                              defaults: new { controller = "token", action = "generate" });
+                           // ✅ Quan trọng: Map SignalR Hub ở đây với auth
+                           endpoints.MapHub<MessageHub>("/messagehub").RequireAuthorization(); // bắt buộc xác thực JWT
                        });
 
             app.UseSpa(spa =>

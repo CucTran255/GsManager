@@ -20,6 +20,8 @@ using System.Net.Http;
 using System.Web;
 using Microsoft.Data.SqlClient;
 using System.Data;
+using System.Threading;
+using GsHoangAnh.Api.RequestBody;
 
 namespace GsHoangAnh.Api.Services
 {
@@ -29,6 +31,11 @@ namespace GsHoangAnh.Api.Services
         FirebaseConfig config = new FirebaseConfig();
 
         string host;
+        private static readonly HttpClient httpClient = new HttpClient
+        {
+            Timeout = TimeSpan.FromSeconds(10) // Timeout 10s
+        };
+
 
         public FirebaseService(ApplicationDbContext db, IOptionsSnapshot<AppSettings> appSettings, IHttpContextAccessor httpcontextAcc)
         {
@@ -107,7 +114,18 @@ namespace GsHoangAnh.Api.Services
             }).ToListAsync();
 
             // send v1
-            var devices = await db.Devices.Where(d => userIds.Contains(d.UserId)).ToListAsync();
+            //var devices = await db.Devices.Where(d => userIds.Contains(d.UserId)).ToListAsync();
+            var devicesRaw = await db.Devices
+                    .Where(d => userIds.Contains(d.UserId))
+                    .OrderByDescending(d => d.LastConnection)
+                    .ToListAsync();
+
+            var devices = devicesRaw
+                .GroupBy(d => d.UserId)
+                .Select(g => g.First())
+                .ToList();
+
+
 
             foreach (var item in newCountList)
             {
@@ -135,7 +153,18 @@ namespace GsHoangAnh.Api.Services
         {
             if (userIds == null) return;
 
-            var devices = await db.Devices.Where(d => userIds.Contains(d.UserId)).ToListAsync();
+            // var devices = await db.Devices.Where(d => userIds.Contains(d.UserId)).ToListAsync();
+            var devicesRaw = await db.Devices
+                .Where(d => userIds.Contains(d.UserId))
+                .OrderByDescending(d => d.LastConnection)
+                .ToListAsync();
+
+            var devices = devicesRaw
+                .GroupBy(d => d.UserId)
+                .Select(g => g.First())
+                .ToList();
+
+
 
             await PushNotificationAsync(devices, rowData);
         }
@@ -144,7 +173,18 @@ namespace GsHoangAnh.Api.Services
         {
             if (userIds == null) return;
 
-            var devices = await db.Devices.Where(d => userIds.Contains(d.UserId)).ToListAsync();
+            //var devices = await db.Devices.Where(d => userIds.Contains(d.UserId)).ToListAsync();
+            var devicesRaw = await db.Devices
+                .Where(d => userIds.Contains(d.UserId))
+                .OrderByDescending(d => d.LastConnection)
+                .ToListAsync();
+
+            var devices = devicesRaw
+                .GroupBy(d => d.UserId)
+                .Select(g => g.First())
+                .ToList();
+
+
 
             await PushNotificationAsync(devices, title, body, rowData);
         }
@@ -329,7 +369,19 @@ namespace GsHoangAnh.Api.Services
         {
             if (userIds == null) return;
 
-            var devices = await db.Devices.Where(d => userIds.Contains(d.UserId)).ToListAsync();
+            //var devices = await db.Devices.Where(d => userIds.Contains(d.UserId)).ToListAsync();
+            var devicesRaw = await db.Devices
+                .Where(d => userIds.Contains(d.UserId))
+                .OrderByDescending(d => d.LastConnection)
+                .ToListAsync();
+
+            var devices = devicesRaw
+                .GroupBy(d => d.UserId)
+                .Select(g => g.First())
+                .ToList();
+
+
+
 
             await PushNotificationV1Async(devices, body);
         }
@@ -377,17 +429,19 @@ namespace GsHoangAnh.Api.Services
                 //     client.Headers.Add(string.Format("Sender: id={0}", config.SenderId));
                 //     var res = await client.UploadAsJsonAsync("https://fhs-vn.web.app/api/send", data);
                 // }
-                using (var httpClient = new HttpClient())
+
+                // using (var httpClient = new HttpClient())
+                // {
+
+                // }
+                using (var content = new FormUrlEncodedContent(data))
                 {
-                    using (var content = new FormUrlEncodedContent(data))
-                    {
-                        content.Headers.Clear();
-                        content.Headers.Add("Content-Type", "application/x-www-form-urlencoded");
+                    content.Headers.Clear();
+                    content.Headers.Add("Content-Type", "application/x-www-form-urlencoded");
 
-                        HttpResponseMessage response = await httpClient.PostAsync("https://fhs-vn.web.app/api/send", content);
+                    HttpResponseMessage response = await httpClient.PostAsync("https://fhs-vn.web.app/api/send", content);
 
-                        var result = response.Content.ReadAsStringAsync().Result;
-                    }
+                    var result = response.Content.ReadAsStringAsync().Result;
                 }
             }
             catch (Exception ex)
@@ -424,6 +478,179 @@ namespace GsHoangAnh.Api.Services
         //         }
         //     }
 
+        #region NOTIFY:gửi nhiều nội dung cho username tương ứng
+        public async Task PushMultipleNotificationsAsync(List<NotifyDto> notifies, int maxConcurrency = 50)
+        {
+            if (notifies == null || !notifies.Any()) return;
+
+            const int batchSize = 200;
+            int totalBatches = (int)Math.Ceiling((double)notifies.Count / batchSize);
+
+            for (int batchIndex = 0; batchIndex < totalBatches; batchIndex++)
+            {
+                var currentBatch = notifies.Skip(batchIndex * batchSize).Take(batchSize).ToList();
+
+                // Lấy danh sách userName → userId
+                var userNames = currentBatch.Select(n => n.UserName).Distinct().ToList();
+
+                var users = await db.Users
+                    .Where(u => userNames.Contains(u.UserName))
+                    .Select(u => new { u.Id, u.UserName })
+                    .ToListAsync();
+
+                var userMap = users.ToDictionary(u => u.UserName, u => u.Id);
+                var userIds = users.Select(u => u.Id).ToList();
+
+                var devicesRaw = await db.Devices
+                    .Where(d => userIds.Contains(d.UserId))
+                    .ToListAsync();
+
+                var devices = devicesRaw
+                    .GroupBy(d => d.UserId)
+                    .Select(g => g.OrderByDescending(d => d.LastConnection).First())
+                    .ToList();
+
+                var deviceMap = devices
+                    .GroupBy(d => d.UserId)
+                    .ToDictionary(g => g.Key, g => g.ToList());
+
+                var notifyTasks = new List<Task>();
+                using var semaphore = new SemaphoreSlim(maxConcurrency);
+
+                foreach (var notify in currentBatch)
+                {
+                    if (!userMap.TryGetValue(notify.UserName, out int userId)) continue;
+                    if (!deviceMap.TryGetValue(userId, out var userDevices)) continue;
+
+                    var context = new NotifyRetryContext
+                    {
+                        Notify = notify,
+                        Devices = userDevices
+                    };
+
+                    var task = Task.Run(async () =>
+                            {
+                                await semaphore.WaitAsync();
+                                try
+                                {
+                                    await SendNotificationWithRetryAsync(context);
+                                }
+                                finally
+                                {
+                                    semaphore.Release();
+                                }
+                            });
+
+
+                    notifyTasks.Add(task);
+                }
+
+                await Task.WhenAll(notifyTasks);
+            }
+        }
+
+        private async Task SendNotificationWithRetryAsync(NotifyRetryContext context, int maxRetry = 3)
+        {
+            var data = new HttpV1Body
+            {
+                title = "Thông báo",
+                body = context.Notify.Body,
+                badge = "1"
+            };
+
+            while (context.RetryCount < maxRetry)
+            {
+                try
+                {
+                    await PushNotificationV2Async(context.Devices, data);
+                    return; // Thành công → thoát
+                }
+                catch (HttpRequestException)
+                {
+                    context.RetryCount++;
+                    await Task.Delay(1000); // Chờ 1s rồi thử lại
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Lỗi không mong muốn khi gửi tới {context.Notify.UserName}: {ex.Message}");
+                    return;
+                }
+            }
+
+            Console.WriteLine($"Gửi thất bại sau {maxRetry} lần: {context.Notify.UserName}");
+        }
+
+
+        public Task PushNotificationV2Async(List<Device> devices, HttpV1Body data)
+        {
+            var tokens = devices
+                .Where(d => d.Type == DeviceType.Android || d.Type == DeviceType.Ios)
+                .Where(d => !string.IsNullOrWhiteSpace(d.Token)).Select(d => d.Token)
+                //.Distinct()
+                .ToList();
+
+            var tasks = tokens.Select(async token =>
+            {
+                var formBody = new Dictionary<string, string>
+                {
+            { "title", data.title },
+            { "body", data.body },
+            { "token", token },
+            { "badge", data.badge },
+            { "other", "v0" },
+            { "tag", Guid.NewGuid().ToString()}
+                };
+
+                await FcmSendV2Async(formBody);
+                await Task.Delay(50); // delay 50ms tránh gửi quá nhanh
+            });
+
+            return Task.WhenAll(tasks);
+        }
+
+        private async Task FcmSendV2Async(IEnumerable<KeyValuePair<string, string>> data)
+        {
+            if (config == null || config.ApiKey == null || config.SenderId == null)
+                return;
+
+            try
+            {
+                using (var content = new FormUrlEncodedContent(data))
+                {
+                    content.Headers.Clear();
+                    content.Headers.Add("Content-Type", "application/x-www-form-urlencoded");
+
+                    HttpResponseMessage response = await httpClient
+                        .PostAsync("https://fhs-vn.web.app/api/send", content)
+                        .ConfigureAwait(false);
+
+                    var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        Console.WriteLine($"❌ Gửi FCM thất bại - {(int)response.StatusCode}: {body}"); // 📄 MỤC 6
+                    }
+                    else
+                    {
+                        // Tùy chọn: log thành công nếu muốn
+                        // Console.WriteLine($"✅ Đã gửi: {body}");
+                    }
+                }
+            }
+            catch (TaskCanceledException)
+            {
+                Console.WriteLine($"⚠️ Gửi FCM bị timeout (>{httpClient.Timeout.TotalSeconds}s)");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"❌ Lỗi FCM: {ex.Message}");
+            }
+        }
+
+
+
+        #endregion
+
         public async Task NotifyAuto()
         {
             try
@@ -438,6 +665,8 @@ namespace GsHoangAnh.Api.Services
 
             }
         }
+
+
 
         protected async Task CheckManagerSendDepartment()
         {
@@ -698,7 +927,11 @@ namespace GsHoangAnh.Api.Services
                 {
                     reader.Close();
                 }
+
+
             }
+
+
         }
 
         public class NotifyNoteIncidentBody
@@ -707,6 +940,8 @@ namespace GsHoangAnh.Api.Services
             public string Manager { get; set; }
             public string ManagerSenior { get; set; }
         }
+
+
 
 
     }

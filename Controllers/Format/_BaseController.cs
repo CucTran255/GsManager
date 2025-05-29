@@ -328,6 +328,17 @@ namespace GsHoangAnh.Api
             }
             await firebaseService.CreateNotificationAsync(title, content, link, uids, creatorId ?? CurrentUserId, type, dontSendToCreator);
         }
+
+        /// <summary>
+        /// Gửi thông báo nhiều người, mỗi người 1 nội dung khác nhau
+        /// </summary>
+        /// <param name="notifies">[{ Body = "chào hoàng anh", UserName = "VNW0001" }]</param>
+        /// <param name="maxConcurrency"> Mỗi bản tin gửi song song, tối đa maxConcurrency (50 mặc định).</param>
+        /// <returns> giới hạn số tác vụ đồng thời (maxConcurrency)</returns>
+        protected async Task SendNotificationMultiAsync(List<NotifyDto> notifies, int maxConcurrency = 50)
+        {
+            await firebaseService.PushMultipleNotificationsAsync(notifies, maxConcurrency);
+        }
         #endregion
 
         protected bool UserHasCap(string cap, int? branchId = null)

@@ -43,6 +43,7 @@ namespace GsHoangAnh.Api.Services
             var date = DateTime.Now;
             if (date.Hour == 7 && (1 < date.Minute && date.Minute < 7))
             {
+                LogFoodSync("F7:01");//ghi lại việc if(7:01) này đã được thực thi
                 using (var scope = _services.CreateScope())
                 {
                     var notify = scope.ServiceProvider.GetRequiredService<FirebaseService>();
@@ -61,8 +62,9 @@ namespace GsHoangAnh.Api.Services
 
             //#2.Sync food order
             // Đồng bộ đơn hàng thực phẩm tại 21:40
-            if (date.Hour == 21 && (40 <= date.Minute && date.Minute <= 47))
+            if (date.Hour == 21 && (39 <= date.Minute && date.Minute <= 48))
             {
+                LogFoodSync("F21:40");//ghi lại việc if(21:40) này đã được thực thi
                 using (var scope = _services.CreateScope())
                 {
                     // Gọi hàm đồng bộ thực phẩm
@@ -168,5 +170,29 @@ namespace GsHoangAnh.Api.Services
             }
             catch { }
         }
+
+        private void LogFoodSync(string func)
+        {
+            string logDirectory = "logs";
+            string logFilePath = Path.Combine(logDirectory, "log_food_sync.txt");
+
+            // Tạo thư mục "logs" nếu chưa tồn tại
+            Directory.CreateDirectory(logDirectory);
+
+            string logEntry = $"{func}: " + $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}";//chương trình đã chạy vào hàm này{Environment.NewLine}
+
+            if (!File.Exists(logFilePath))
+            {
+                File.WriteAllText(logFilePath, logEntry);
+            }
+            else
+            {
+                string existingContent = File.ReadAllText(logFilePath);
+                //File.WriteAllText(logFilePath, logEntry + existingContent);
+                File.WriteAllText(logFilePath, logEntry + Environment.NewLine + existingContent);
+            }
+        }
+
+
     }
 }

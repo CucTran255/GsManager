@@ -26,7 +26,7 @@ namespace GsHoangAnh.Api
         {
             try
             {
-                var query = db.Foods.Include(c=>c.FoodSupplier).Where(t => t.Status == Status.Active
+                var query = db.Foods.Include(c => c.FoodSupplier).Where(t => t.Status == Status.Active
                 && (((string.IsNullOrWhiteSpace(supplierCode) || supplierCode == "EE") && (string.IsNullOrWhiteSpace(t.SupplierCode) || t.SupplierCode == "EE"))
                 || t.SupplierCode == supplierCode)
                 && (string.IsNullOrWhiteSpace(search) || t.NameVi.Contains(search)
@@ -282,6 +282,63 @@ namespace GsHoangAnh.Api
             }
         }
 
+        /// <summary>
+        /// Hàm này dùng để xóa toàn bộ dữ liệu cũ (chỉ giữ lại 3 tháng gần nhất)
+        /// </summary>
+        /// <param name="thanDate">tính từ quá khứ đến ngày được nhập</param>
+        /// <param name="caps">khóa bảo mật</param>
+        /// <param name="isDelete">false = thống kê dữ liệu sẽ xóa; true = xóa theo thống kê</param>
+        /// <returns></returns>
+        [HttpGet("remove")]
+        public async Task<IActionResult> DeleteOrdersBeforeDate(DateTime thanDate, string caps, bool isDelete = false)
+        {
+            try
+            {
+                if (caps != "gs0")
+                {
+                    return Error("Chức năng có sử dụng khóa bảo mật");
+                }
+
+                // Kiểm tra nếu thanDate nằm trong vòng 3 tháng gần đây
+                if (thanDate >= DateTime.Today.AddMonths(-2))
+                {
+                    return Error("Không được xóa dữ liệu trong vòng ba tháng gần đây.");
+                }
+
+                var query = await db.FoodOrders.Include(c => c.Details)
+                                    .Where(t => t.OrderDate < thanDate)
+                                    .AsNoTracking()
+                                    .ToListAsync();
+
+                if (query.Any())
+                {
+                    var details = query.SelectMany(t => t.Details).ToList();
+                    if (isDelete)
+                    {
+                        db.FoodOrderDetails.RemoveRange(details);
+                        db.FoodOrders.RemoveRange(query);
+                        // await db.SaveChangesAsync();
+                    }
+                    return Ok(new
+                    {
+                        TotalOrder = query.Count,
+                        TotalDetail = details.Count(),
+                        Removed = isDelete,
+                        OrderOld = query[0],
+                        OrderNew = query[query.Count - 1]
+                    });
+                }
+                return Error("Not found!");
+            }
+            catch (Exception ex)
+            {
+                return Error(new
+                {
+                    Message = ex.Message,
+                    Detail = ex
+                });
+            }
+        }
 
     }
 }

@@ -610,90 +610,89 @@ namespace GsHoangAnh.Api
             }
         }
         //
-         public IEnumerable<FoodOrderPdfBody> FormatFoodOrderNhaAnSQL2V2(string myDate, int mealType, int status, string supplierCode = "")
+        public IEnumerable<FoodOrderPdfBody> FormatFoodOrderNhaAnSQL2V2(string myDate, int mealType, int status, string supplierCode = "")
         {
             string sql = @"
-            WITH Numbers AS (
-                    SELECT TOP (1000) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS Number
-                    FROM master.dbo.spt_values  -- nhẹ hơn sys.all_objects
-                ),
-                FilteredOrders AS (
-                    SELECT
-                        fo.Code AS FoodOrderCode,
-                        fo.UserName,
-                        fo.OrderDate,
-                        fo.MealType,
-                        fo.ActionType,
-                        fo.Total,
-                        fo.DiningTime,
-                        fo.FullName AS FullNameTw,
-                        COALESCE(u.FullNameVi, fo.FullName) AS FullName,
-                        fo.Status,
-                        fo.SupplierCode,
-                        c.PhoneCompany,
-                        c.PhoneMobile,
-                        p.Code AS PlaceCode,
-                        p.NameVi AS PlaceNameVi,
-                        p.NameTw AS PlaceNameTw
-                    FROM FoodOrders fo
-                    LEFT JOIN Users u ON u.UserName = fo.UserName
-                    LEFT JOIN Customers c ON c.UserName = fo.UserName
-                    LEFT JOIN Places p ON p.Code = fo.PlaceCode
-                    WHERE 
-                        CONVERT(date, fo.OrderDate) = @myDate 
-                        AND fo.MealType = @mealType 
-                        AND fo.Status = @status
-                        AND fo.SupplierCode = @supplierCode
-                ),
-                ExpandedDetails AS (
-                    SELECT  
-                        fod.FoodId,
-                        fod.OrderCode,
-                        fod.Quantity,
-                        fod.Unit,
-                        CAST(fod.Price AS VARCHAR) AS Price,
-                        f.NameVi AS FoodNameVi,
-                        f.NameTw AS FoodNameTw,
-                        CAST(f.Price AS VARCHAR) AS FoodPrice,
-                        fo.*
-                    FROM FoodOrderDetails fod
-                    INNER JOIN FilteredOrders fo ON fo.FoodOrderCode = fod.OrderCode
-                    LEFT JOIN Foods f ON f.Id = fod.FoodId
-                ),
-                Final AS (
-                    SELECT 
-                        ed.*,
-                        n.Number
-                    FROM ExpandedDetails ed
-                    INNER JOIN Numbers n ON n.Number <= ed.Quantity
-                )
+                WITH Numbers AS (
+                SELECT TOP (1000) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS Number
+                FROM master.dbo.spt_values
+            ),
+            FilteredOrders AS (
+                SELECT
+                    fo.Code AS FoodOrderCode,
+                    fo.UserName,
+                    fo.OrderDate,
+                    fo.MealType,
+                    fo.ActionType,
+                    fo.Total,
+                    fo.DiningTime,
+                    fo.FullName AS FullNameTw,
+                    COALESCE(u.FullNameVi, fo.FullName) AS FullName,
+                    fo.Status,
+                    fo.SupplierCode,
+                    c.PhoneCompany,
+                    c.PhoneMobile,
+                    p.Code AS PlaceCode,
+                    p.NameVi AS PlaceNameVi,
+                    p.NameTw AS PlaceNameTw
+                FROM FoodOrders fo
+                LEFT JOIN Users u ON u.UserName = fo.UserName
+                LEFT JOIN Customers c ON c.UserName = fo.UserName
+                LEFT JOIN Places p ON p.Code = fo.PlaceCode
+                WHERE 
+                    CONVERT(date, fo.OrderDate) = @myDate 
+                    AND fo.MealType = @mealType 
+                    AND fo.Status = @status
+                    AND fo.SupplierCode = @supplierCode
+            ),
+            ExpandedDetails AS (
+                SELECT  
+                    fod.FoodId,
+                    fod.OrderCode,
+                    fod.Quantity,
+                    fod.Unit,
+                    fod.Price,
+                    f.NameVi AS FoodNameVi,
+                    f.NameTw AS FoodNameTw,
+                    f.Price AS FoodPrice,
+                    fo.*
+                FROM FoodOrderDetails fod
+                INNER JOIN FilteredOrders fo ON fo.FoodOrderCode = fod.OrderCode
+                LEFT JOIN Foods f ON f.Id = fod.FoodId
+            ),
+            Final AS (
                 SELECT 
-                    FoodOrderCode AS Code,
-                    UserName,
-                    OrderDate,
-                    MealType,
-                    ActionType,
-                    Total,
-                    DiningTime,
-                    FullNameTw,
-                    FullName,
-                    SupplierCode,
-                    PhoneCompany,
-                    PhoneMobile,
-                    OrderCode,
-                    1 AS Quantity,
-                    Unit,
-                    Price,
-                    FoodNameVi,
-                    FoodNameTw,
-                    FoodPrice,
-                    PlaceCode,
-                    PlaceNameVi,
-                    PlaceNameTw
-                FROM Final
-                ORDER BY FoodOrderCode, OrderCode, FoodId, Number;
-
-        ";
+                    ed.*,
+                    n.Number
+                FROM ExpandedDetails ed
+                INNER JOIN Numbers n ON n.Number <= CAST(ed.Quantity AS INT)
+            )
+            SELECT 
+                FoodOrderCode AS Code,
+                UserName,
+                OrderDate,
+                MealType,
+                ActionType,
+                Total,
+                DiningTime,
+                FullNameTw,
+                FullName,
+                SupplierCode,
+                PhoneCompany,
+                PhoneMobile,
+                OrderCode,
+                1 AS Quantity,
+                Unit,
+                CAST(Price AS VARCHAR) AS Price,
+                FoodNameVi,
+                FoodNameTw,
+                CAST(FoodPrice AS VARCHAR) AS FoodPrice,
+                PlaceCode,
+                PlaceNameVi,
+                PlaceNameTw
+            FROM Final
+            ORDER BY FoodOrderCode, OrderCode, FoodId, Number;
+            ";
 
             var dt = new DataTable();
             using (SqlConnection connection = new SqlConnection(connectionString))
@@ -716,22 +715,20 @@ namespace GsHoangAnh.Api
                         OrderDate = dr.Field<DateTime>("OrderDate"),
                         MealType = mealType,
                         ActionType = dr.Field<byte>("ActionType"),
-                        Total = dr.Field<decimal>("Total"),
+                        Total = Convert.ToDecimal(dr["Total"]),
                         DiningTime = dr.Field<string>("DiningTime"),
                         FullNameTw = dr.Field<string>("FullNameTw"),
                         FullName = dr.Field<string>("FullName"),
-                        //Status = dr.Field<int>("Status").ToString(), // Chuyển int thành string
                         SupplierCode = dr.Field<string>("SupplierCode"),
                         PhoneCompany = dr.Field<string>("PhoneCompany"),
                         PhoneMobile = dr.Field<string>("PhoneMobile"),
-                        //FoodIds = dr.Field<int>("FoodId").ToString(), // Chuyển FoodId (int) thành string
                         OrderCodes = dr.Field<string>("OrderCode"),
-                        Quantities = dr.Field<decimal>("Quantity").ToString("0.##"), // Chuyển decimal thành string
+                        Quantities = dr.Field<int>("Quantity").ToString("0"), // Quantity fixed to 1 for each record
                         Units = dr.Field<string>("Unit"),
-                        Prices = dr.Field<string>("Price"), // Giá đã được CAST thành string trong SQL
+                        Prices = dr.Field<string>("Price"),
                         FoodNamesVi = dr.Field<string>("FoodNameVi"),
                         FoodNamesTw = dr.Field<string>("FoodNameTw"),
-                        FoodPrices = dr.Field<string>("FoodPrice"), // Giá thực phẩm đã được CAST thành string trong SQL
+                        FoodPrices = dr.Field<string>("FoodPrice"),
                         PlaceCode = dr.Field<string>("PlaceCode"),
                         PlaceNameVi = dr.Field<string>("PlaceNameVi"),
                         PlaceNameTw = dr.Field<string>("PlaceNameTw")
@@ -744,84 +741,113 @@ namespace GsHoangAnh.Api
             }
         }
 
+
+
         public IEnumerable<FoodOrderPdfBody> FormatFoodOrderNhaAnSQL2(string myDate, int mealType, int status, string supplierCode = "")
         {
             string sql = @"
-            WITH Numbers AS
-            (
-                -- Tạo bảng số từ 1 đến giá trị tối đa Quantity
-                SELECT TOP 1500 ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS Number
-                FROM sys.all_objects
-            ),
-            ExpandedDetails AS
-            (
-                SELECT  
-                    fod.FoodId,
-                    fod.OrderCode,
-                    fod.Quantity,
-                    fod.Unit,
-                    CAST(fod.Price AS VARCHAR) AS Price,  -- CAST để chuyển Price thành VARCHAR
-                    f.NameVi AS FoodNameVi,
-                    f.NameTw AS FoodNameTw,
-                    CAST(f.Price AS VARCHAR) AS FoodPrice,  -- CAST để chuyển FoodPrice thành VARCHAR
-                    fo.Code AS FoodOrderCode,
-                    fo.UserName,
-                    fo.OrderDate,
-                    fo.MealType,
-                    fo.ActionType,
-                    fo.Total,
-                    fo.DiningTime,
-                    fo.FullName AS FullNameTw,
-                    COALESCE(u.FullNameVi, fo.FullName) AS FullName,
-                    fo.[Status],
-                    fo.SupplierCode,
-                    c.PhoneCompany,
-                    c.PhoneMobile,
-                    p.Code AS PlaceCode,
-                    p.NameVi AS PlaceNameVi,
-                    p.NameTw AS PlaceNameTw
+                    WITH FilteredDetails AS
+                (
+                    SELECT 
+                        fod.FoodId,
+                        fod.OrderCode,
+                        fod.Quantity,
+                        fod.Unit,
+                        fod.Price,
+                        f.NameVi AS FoodNameVi,
+                        f.NameTw AS FoodNameTw,
+                        f.Price AS FoodPrice,
+                        fo.Code AS FoodOrderCode,
+                        fo.UserName,
+                        fo.OrderDate,
+                        fo.MealType,
+                        fo.ActionType,
+                        fo.Total,
+                        fo.DiningTime,
+                        fo.FullName AS FullNameTw,
+                        COALESCE(u.FullNameVi, fo.FullName) AS FullName,
+                        fo.[Status],
+                        fo.SupplierCode,
+                        c.PhoneCompany,
+                        c.PhoneMobile,
+                        p.Code AS PlaceCode,
+                        p.NameVi AS PlaceNameVi,
+                        p.NameTw AS PlaceNameTw,
+                        CAST(CEILING(fod.Quantity) AS INT) AS QuantityInt  -- làm tròn để xử lý nhân bản
+                    FROM 
+                        FoodOrderDetails fod
+                    INNER JOIN FoodOrders fo ON fo.Code = fod.OrderCode
+                    LEFT JOIN Users u ON u.UserName = fo.UserName
+                    LEFT JOIN Customers c ON c.UserName = fo.UserName
+                    LEFT JOIN Foods f ON f.Id = fod.FoodId
+                    LEFT JOIN Places p ON p.Code = fo.PlaceCode
+                    WHERE 
+                        CONVERT(date, fo.OrderDate) = @myDate 
+                        AND fo.MealType = @mealType 
+                        AND fo.[Status] = @status
+                        AND fo.SupplierCode = @supplierCode
+                ),
+                ExpandedDetails AS
+                (
+                    SELECT 
+                        fd.FoodId,
+                        fd.OrderCode,
+                        fd.Quantity,
+                        fd.Unit,
+                        CAST(fd.Price AS VARCHAR) AS Price,
+                        fd.FoodNameVi,
+                        fd.FoodNameTw,
+                        CAST(fd.FoodPrice AS VARCHAR) AS FoodPrice,
+                        fd.FoodOrderCode,
+                        fd.UserName,
+                        fd.OrderDate,
+                        fd.MealType,
+                        fd.ActionType,
+                        fd.Total,
+                        fd.DiningTime,
+                        fd.FullNameTw,
+                        fd.FullName,
+                        fd.Status,
+                        fd.SupplierCode,
+                        fd.PhoneCompany,
+                        fd.PhoneMobile,
+                        fd.PlaceCode,
+                        fd.PlaceNameVi,
+                        fd.PlaceNameTw
+                    FROM 
+                        FilteredDetails fd
+                    CROSS APPLY (
+                        SELECT TOP (fd.QuantityInt) 1 AS n
+                        FROM master.dbo.spt_values
+                    ) AS X
+                )
+                SELECT 
+                    FoodOrderCode AS Code,
+                    UserName,
+                    OrderDate,
+                    MealType,
+                    ActionType,
+                    Total,
+                    DiningTime,
+                    FullNameTw,
+                    FullName,
+                    SupplierCode,
+                    PhoneCompany,
+                    PhoneMobile,
+                    OrderCode,
+                    Quantity,
+                    Unit,
+                    Price,
+                    FoodNameVi,
+                    FoodNameTw,
+                    FoodPrice,
+                    PlaceCode,
+                    PlaceNameVi,
+                    PlaceNameTw
                 FROM 
-                    FoodOrderDetails fod
-                INNER JOIN Numbers n ON n.Number <= fod.Quantity  -- Nhân bản các dòng theo Quantity
-                LEFT JOIN FoodOrders fo ON fo.Code = fod.OrderCode
-                LEFT JOIN Users u ON u.UserName = fo.UserName
-                LEFT JOIN Customers c ON c.UserName = fo.UserName
-                LEFT JOIN Foods f ON f.Id = fod.FoodId
-                LEFT JOIN Places p ON p.Code = fo.PlaceCode
-                WHERE 
-                    CONVERT(date, fo.OrderDate) = @myDate 
-                    AND fo.MealType = @mealType 
-                    AND fo.[Status] = @status
-                    AND fo.SupplierCode = @supplierCode
-                    -- AND ((fo.SupplierCode IS NULL OR fo.SupplierCode = 'EE') OR fo.SupplierCode = @supplierCode)
-            )
-            SELECT 
-                FoodOrderCode AS Code,
-                UserName,
-                OrderDate,
-                MealType,
-                ActionType,
-                Total,
-                DiningTime,
-                FullNameTw,
-                FullName,
-                SupplierCode,
-                PhoneCompany,
-                PhoneMobile,
-                OrderCode,
-                Quantity,
-                Unit,
-                Price,
-                FoodNameVi,
-                FoodNameTw,
-                FoodPrice,
-                PlaceCode,
-                PlaceNameVi,
-                PlaceNameTw
-            FROM 
-                ExpandedDetails
-            ORDER BY 
-                FoodOrderCode, OrderCode, FoodId;
+                    ExpandedDetails
+                ORDER BY 
+                    FoodOrderCode, OrderCode, FoodId;
         ";
 
             var dt = new DataTable();
@@ -1317,57 +1343,57 @@ namespace GsHoangAnh.Api
                 }
             }
 
-        //     string sqlTemp = @"
-        //     WITH OrderedFoodOrders AS (
-        //     SELECT 
-        //         fo.Code, 
-        //         fo.UserName, 
-        //         ISNULL(u.FullNameVi, '') AS FullNameVi,
-        //         fo.FullName, 
-        //         fo.DepartCode, 
-        //         fo.OrderDate, 
-        //         fo.CreateDate, 
-        //         fo.MealType, 
-        //         fo.ActionType, 
-        //         fo.Total AS TotalMoney, 
-        //         fo.Status, 
-        //         fo.PlaceCode, 
-        //         fo.SupplierCode, 
-        //         fo.DiningTime, 
-        //         fo.TableCode,
-        //         ISNULL(NameVis, '') AS NameVis,
-        //         ISNULL(NameTws, '') AS NameTws
-        //     FROM FoodOrders fo
-        //     LEFT JOIN Users u ON fo.UserName = u.UserName
-        //     OUTER APPLY (
-        //         SELECT 
-        //             STRING_AGG(
-        //                 CASE 
-        //                     WHEN fod.Quantity > 1 
-        //                     THEN CONCAT(CAST(fod.Quantity AS INT), ' x ', f.NameVi)  
-        //                     ELSE f.NameVi
-        //                 END, 
-        //                 ', '
-        //             ) AS NameVis,
-        //             STRING_AGG(
-        //                 CONCAT(f.NameTw, ' (', fod.Price, ' x ', CAST(fod.Quantity AS INT), ')'),
-        //                 ', '
-        //             ) AS NameTws
-        //         FROM FoodOrderDetails fod
-        //         LEFT JOIN Foods f ON fod.FoodId = f.Id
-        //         WHERE fod.OrderCode = fo.Code
-        //     ) AS OrderDetails
-        //     WHERE (@orderDate IS NULL OR CAST(fo.OrderDate AS DATE) = @orderDate)
-        //     AND (@search IS NULL OR @search = '' 
-        //         OR fo.UserName LIKE '%' + COALESCE(@search, '') + '%'
-        //         OR fo.Code LIKE '%' + COALESCE(@search, '') + '%')
-        //     AND (@mealType IS NULL OR fo.MealType = @mealType)
-        //     AND (@supplierCode IS NULL OR fo.SupplierCode = @supplierCode)
-        // )
-        // SELECT * 
-        // FROM OrderedFoodOrders
-        // ORDER BY OrderDate
-        // OFFSET @skip ROWS FETCH NEXT @pageSize ROWS ONLY;";
+            //     string sqlTemp = @"
+            //     WITH OrderedFoodOrders AS (
+            //     SELECT 
+            //         fo.Code, 
+            //         fo.UserName, 
+            //         ISNULL(u.FullNameVi, '') AS FullNameVi,
+            //         fo.FullName, 
+            //         fo.DepartCode, 
+            //         fo.OrderDate, 
+            //         fo.CreateDate, 
+            //         fo.MealType, 
+            //         fo.ActionType, 
+            //         fo.Total AS TotalMoney, 
+            //         fo.Status, 
+            //         fo.PlaceCode, 
+            //         fo.SupplierCode, 
+            //         fo.DiningTime, 
+            //         fo.TableCode,
+            //         ISNULL(NameVis, '') AS NameVis,
+            //         ISNULL(NameTws, '') AS NameTws
+            //     FROM FoodOrders fo
+            //     LEFT JOIN Users u ON fo.UserName = u.UserName
+            //     OUTER APPLY (
+            //         SELECT 
+            //             STRING_AGG(
+            //                 CASE 
+            //                     WHEN fod.Quantity > 1 
+            //                     THEN CONCAT(CAST(fod.Quantity AS INT), ' x ', f.NameVi)  
+            //                     ELSE f.NameVi
+            //                 END, 
+            //                 ', '
+            //             ) AS NameVis,
+            //             STRING_AGG(
+            //                 CONCAT(f.NameTw, ' (', fod.Price, ' x ', CAST(fod.Quantity AS INT), ')'),
+            //                 ', '
+            //             ) AS NameTws
+            //         FROM FoodOrderDetails fod
+            //         LEFT JOIN Foods f ON fod.FoodId = f.Id
+            //         WHERE fod.OrderCode = fo.Code
+            //     ) AS OrderDetails
+            //     WHERE (@orderDate IS NULL OR CAST(fo.OrderDate AS DATE) = @orderDate)
+            //     AND (@search IS NULL OR @search = '' 
+            //         OR fo.UserName LIKE '%' + COALESCE(@search, '') + '%'
+            //         OR fo.Code LIKE '%' + COALESCE(@search, '') + '%')
+            //     AND (@mealType IS NULL OR fo.MealType = @mealType)
+            //     AND (@supplierCode IS NULL OR fo.SupplierCode = @supplierCode)
+            // )
+            // SELECT * 
+            // FROM OrderedFoodOrders
+            // ORDER BY OrderDate
+            // OFFSET @skip ROWS FETCH NEXT @pageSize ROWS ONLY;";
         }
 
 

@@ -852,6 +852,37 @@ namespace GsHoangAnh.Api
                 HrSeen = model.HrSeen
             });
         }
+
+        protected IQueryable<Object> FormatHrEdu10(IQueryable<HrEdu10> query)
+        {
+            return query.Select(model => new
+            {
+                Code = model.Code,
+                CreateDate = model.CreateDate,
+                Subject = model.Subject,
+                DocId = model.DocId,
+                Creator = model.Creator,
+                CreatorName = model.CreatorName,
+                Signer = model.Signer,
+                SignerName = model.SignerName,
+                Members = model.Members,
+                SentDeparts = model.SentDeparts,
+                Details = model.Details
+            });
+        }
+
+        protected IQueryable<Object> FormatHrEdu10Detail(IQueryable<HrEdu10Detail> query)
+        {
+            return query.Select(model => new
+            {
+                Code = model.Code,
+                Order = model.Order,
+                NameVi = model.NameVi,
+                NameTw = model.NameTw,
+                HrEdu10Code = model.HrEdu10Code,
+                HrEdu10 = model.HrEdu10
+            });
+        }
         #endregion
         #region other
         protected IQueryable<Object> FormatWedding(IQueryable<Wedding> query)
