@@ -14,6 +14,11 @@ using System.Data;
 using Newtonsoft.Json;
 using System.Net.Http;
 using System.Text;
+using System.ComponentModel;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Spreadsheet;
+using GsHoangAnh.Api.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GsHoangAnh.Api
 {
@@ -24,6 +29,18 @@ namespace GsHoangAnh.Api
     {
 
         private readonly HttpClient _client = new HttpClient();
+        private IServiceProvider _services;
+
+        public SyncController(IServiceProvider services)
+        {
+            _services = services;
+            // _actionUrls = new List<string> {
+            //     "/background/CheckAndExecuteAutomation",
+            //     "/background/CheckAndNotifyJob",
+            //     "/background/CheckAndNotifyContract",
+            // };
+
+        }
 
         [HttpGet("managerSends")]
         public async Task<IActionResult> AsyncManagerSend(int total = 0)
@@ -338,6 +355,93 @@ namespace GsHoangAnh.Api
                     Detail = ex
                 });
             }
+        }
+
+        [HttpGet("fileVehicle")]
+        public async Task<IActionResult> ImportVehiclesFromExcelAsync()
+        {
+            string filePath = "D:\\vehicles-v01.xlsx";
+
+            if (!System.IO.File.Exists(filePath))
+                return NotFound("File not found: " + filePath);
+
+            try
+            {
+
+                var vehicles = new List<MgVehicle>();
+
+                using (SpreadsheetDocument doc = SpreadsheetDocument.Open(filePath, false))
+                {
+                    var sheet = doc.WorkbookPart.Workbook.Sheets.GetFirstChild<Sheet>();
+                    var wsPart = (WorksheetPart)doc.WorkbookPart.GetPartById(sheet.Id);
+                    var rows = wsPart.Worksheet.GetFirstChild<SheetData>().Elements<Row>();
+
+                    foreach (var row in rows)
+                    {
+                        var cell = row.Elements<Cell>().FirstOrDefault();
+                        if (cell == null) continue;
+
+                        string raw = GetCellValue(doc, cell)?.Trim();
+                        if (string.IsNullOrWhiteSpace(raw)) continue;
+
+                        var parts = raw.Split(" - ");
+                        if (parts.Length < 5) continue;
+                        if (!vehicles.Any(t => t.Code == parts[0].Trim()))
+                        {
+                            vehicles.Add(new MgVehicle
+                            {
+                                Code = parts[0].Trim(),
+                                UserName = parts[1].Trim(),
+                                OwnerName = parts[2].Trim(),
+                                Phone = parts[3].Trim(),
+                                VehicleType = parts[4].Trim()
+                            });
+                        }
+                    }
+                }
+
+                db.MgVehicles.AddRange(vehicles);
+                await db.SaveChangesAsync();
+                return Ok(new { message = "Imported successfully", count = vehicles.Count });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, "Lỗi xử lý file: " + ex.Message);
+            }
+        }
+
+        [HttpGet("notifyEdu10")]
+        public async Task<IActionResult> NotifyEdu10(string userName = "")
+        {
+
+            try
+            {
+                using (var scope = _services.CreateScope())
+                {
+                    var notify = scope.ServiceProvider.GetRequiredService<FirebaseService>();
+                    await notify.NotifyTest(userName);
+                }
+                return Success();
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, "Lỗi xử lý file: " + ex.Message);
+            }
+        }
+
+        private string GetCellValue(SpreadsheetDocument doc, Cell cell)
+        {
+            var value = cell.InnerText;
+
+            if (cell.DataType == null) return value;
+
+            if (cell.DataType == CellValues.SharedString)
+            {
+                var sstPart = doc.WorkbookPart.GetPartsOfType<SharedStringTablePart>().FirstOrDefault();
+                return sstPart?.SharedStringTable.ElementAt(int.Parse(value)).InnerText;
+            }
+
+            return value;
         }
     }
     public class SyncItem

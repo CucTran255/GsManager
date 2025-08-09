@@ -32,6 +32,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
 using Redsand.Site.Services;
 using Microsoft.AspNetCore.SignalR;
+using System.Net.Http;
+using System.Net;
 
 namespace GsHoangAnh.Api
 {
@@ -195,9 +197,20 @@ namespace GsHoangAnh.Api
             services.AddSingleton<IUserIdProvider, NameUserIdProvider>();
 
 
-            //permission handle
-            services.AddScoped<IAuthorizationHandler, GsCapAuthorizationHandler>();
-            services.AddScoped<IAuthorizationHandler, GsLicenseHandler>();
+            // //permission handle
+            // services.AddScoped<IAuthorizationHandler, GsCapAuthorizationHandler>();
+            // services.AddScoped<IAuthorizationHandler, GsLicenseHandler>();
+
+            // // HttpClient cho gửi FCM qua endpoint fhs-vn.web.app
+            // services.AddHttpClient("FcmRelay")
+            //     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            //     {
+            //         MaxConnectionsPerServer = 100,                          // tăng số kết nối song song tới 1 host
+            //         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+            //         AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+            //         UseCookies = false
+            //     })
+            //     .SetHandlerLifetime(TimeSpan.FromMinutes(10));             // vòng đời handler trong pool
         }
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.

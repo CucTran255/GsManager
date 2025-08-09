@@ -380,7 +380,10 @@ namespace GsHoangAnh.Api.Models
         DiningFactory = 2,
 
         [Display(Name = "NCC khác")]
-        Other = 3
+        Other = 3,
+
+        [Display(Name = "Đặt ngày lễ/假日訂餐")]
+        HolidayReservation = 6,
     }
 
     [GsEnum]

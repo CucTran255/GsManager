@@ -30,10 +30,13 @@ namespace GsHoangAnh.Api.Services
         ApplicationDbContext db;
         FirebaseConfig config = new FirebaseConfig();
 
+        public List<string> _admins = new List<string> { "VNW0001248", "VNW0005272", "VNW0000014" };
+
+
         string host;
         private static readonly HttpClient httpClient = new HttpClient
         {
-            Timeout = TimeSpan.FromSeconds(10) // Timeout 10s
+            Timeout = TimeSpan.FromSeconds(70) // Timeout 30s
         };
 
 
@@ -408,7 +411,7 @@ namespace GsHoangAnh.Api.Services
                                //    var formBody = JsonConvert.DeserializeObject<Dictionary<string, string>>(json);
                                await FcmSendV1Async(formBody1);
                            });
-                    Task.Delay(500).Wait();
+                    Task.Delay(1200).Wait();
                 });
             }
 
@@ -483,7 +486,7 @@ namespace GsHoangAnh.Api.Services
         {
             if (notifies == null || !notifies.Any()) return;
 
-            const int batchSize = 200;
+            const int batchSize = 100;
             int totalBatches = (int)Math.Ceiling((double)notifies.Count / batchSize);
 
             for (int batchIndex = 0; batchIndex < totalBatches; batchIndex++)
@@ -549,13 +552,14 @@ namespace GsHoangAnh.Api.Services
             }
         }
 
-        private async Task SendNotificationWithRetryAsync(NotifyRetryContext context, int maxRetry = 3)
+        private async Task SendNotificationWithRetryAsync(NotifyRetryContext context, int maxRetry = 3, string link = "notify")
         {
             var data = new HttpV1Body
             {
-                title = "Thông báo",
+                title = "FHS",
                 body = context.Notify.Body,
-                badge = "1"
+                badge = "2",
+                link = link
             };
 
             while (context.RetryCount < maxRetry)
@@ -592,17 +596,18 @@ namespace GsHoangAnh.Api.Services
             var tasks = tokens.Select(async token =>
             {
                 var formBody = new Dictionary<string, string>
-                {
-            { "title", data.title },
-            { "body", data.body },
-            { "token", token },
-            { "badge", data.badge },
-            { "other", "v0" },
-            { "tag", Guid.NewGuid().ToString()}
-                };
+                                    {
+                                        { "title", data.title },
+                                        { "body", data.body },
+                                        { "token", token },
+                                        { "badge", data.badge },
+                                        { "link", data.link },
+                                        { "other", data.link },
+                                        { "tag", Guid.NewGuid().ToString() }
+                                    };
 
                 await FcmSendV2Async(formBody);
-                await Task.Delay(50); // delay 50ms tránh gửi quá nhanh
+                await Task.Delay(1000); // delay 50ms tránh gửi quá nhanh
             });
 
             return Task.WhenAll(tasks);
@@ -931,15 +936,222 @@ namespace GsHoangAnh.Api.Services
 
             }
 
-
         }
 
-        public class NotifyNoteIncidentBody
+        public async Task NotifyTest(string userName = "")
         {
-            public string UserName { get; set; }
-            public string Manager { get; set; }
-            public string ManagerSenior { get; set; }
+            HashSet<string> memberSet = new HashSet<string>(); // ✅ khởi tạo
+
+            memberSet.Add("VNW0014502");
+
+            if (!string.IsNullOrWhiteSpace(userName))
+            {
+                memberSet.Add(userName);
+            }
+
+            //await SendBulkNotificationAsync(memberSet.ToList(), "Chưa ký đơn đào tạo 10 phút. 你有一張10分鐘教育訓練的單據還沒簽名。");
+            await SendBulkNotificationV2Async(memberSet.ToList(), "FHS", "Chưa ký đơn đào tạo 10 phút. 你有一張10分鐘教育訓練的單據還沒簽名。");
         }
+
+
+        public async Task NotifyAndNote10Edu()
+        {
+            try
+            {
+                var today = DateTime.Now;
+
+                // B1: Lọc danh sách item phù hợp
+                var items = await db.HrEdu10s
+                    //.Where(t => string.IsNullOrWhiteSpace(t.Members) || t.CreateDate.Date == today.Date || t.CreateDate.Date == today.AddDays(-1).Date)
+                    .Where(t => string.IsNullOrWhiteSpace(t.Members) || t.CreateDate.Date >= today.AddDays(-8).Date)
+                    .ToListAsync();
+
+                if (!items.Any())
+                    return;
+
+                // B2: Gom tất cả UserName từ các item
+                var allUserNames = new HashSet<string>();
+
+                foreach (var item in items)
+                {
+                    var code = item.Code.Split("-")[1];
+                    var deptCode = code != null && code.Length >= 3 ? code.Substring(0, 3) : code;//tổ
+                    var deptCodeBig = code.Substring(0, 2) + "0"; //bộ phận
+                    var members = item.Members;
+
+                    // Tách members thành danh sách nếu có
+                    HashSet<string> memberSet = null;
+                    if (!string.IsNullOrWhiteSpace(members))
+                    {
+                        memberSet = members.Split(';', StringSplitOptions.RemoveEmptyEntries)
+                                           .Select(m => m.Trim().Substring(0, 10))
+                                           .ToHashSet();
+                    }
+
+                    var query = db.Users
+                                    .Where(t =>
+                                    t.Status == IdentityStatus.Active &&
+                                    t.UserName.StartsWith("VNW") &&
+                                        !_admins.Contains(t.UserName) &&
+                                        (t.DepartmentCode.StartsWith(deptCode) || t.DepartmentCode.StartsWith(deptCodeBig)) &&
+                                        (memberSet == null || !memberSet.Contains(t.UserName))
+                                    )
+                                    .Select(t => t.UserName);
+
+
+                    var userList = await query.ToListAsync();
+
+                    foreach (var u in userList)
+                        allUserNames.Add(u); // Tránh trùng lặp
+                }
+
+                if (allUserNames.Any())
+                {
+                    var uniqueList = allUserNames.Distinct().ToList();
+                    var rnd = new Random();
+
+                    for (int i = 0; i < uniqueList.Count; i += 100)
+                    {
+                        try{
+                            var batch = uniqueList.Skip(i).Take(100).ToList();
+                        await SendBulkNotificationV2Async(batch, "FHS",
+                            "Chưa ký đơn đào tạo 10 phút. 你有一張10分鐘教育訓練的單據還沒簽名。");
+
+                        // Chỉ delay nếu chưa phải batch cuối
+                        if (i + 100 < uniqueList.Count)
+                        {
+                            await Task.Delay(rnd.Next(1000, 3000)); // delay ngẫu nhiên từ 1–3 giây
+                        }
+                        }catch(Exception e){
+                            Console.WriteLine("❌ Error FCM detail: " + e.Message);
+                        }
+                    }
+                }
+                // if (allUserNames.Any())
+                // {
+                //     var uniqueList = allUserNames.Distinct().ToList();
+                //     //await SendBulkNotificationAsync(uniqueList.ToList(), "Chưa ký đơn đào tạo 10 phút. 你有一張10分鐘教育訓練的單據還沒簽名。");
+                //     await SendBulkNotificationV2Async(uniqueList.ToList(),"FHS", "Chưa ký đơn đào tạo 10 phút. 你有一張10分鐘教育訓練的單據還沒簽名。");
+                // }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("❌ Lỗi NotifyAndNote10Edu: " + ex.Message);
+            }
+        }
+
+        public async Task SendBulkNotificationV2Async(
+    List<string> allUserNames,
+    string title,
+    string body,
+    string link = null,
+    int badge = 0
+)
+        {
+            const int batchSize = 50; // Số lượng token mỗi lô
+            const int maxConcurrentRequests = 10; // Số task chạy song song tối đa
+            var semaphore = new SemaphoreSlim(maxConcurrentRequests);
+
+            var users = await db.Users
+                .Where(u => allUserNames.Contains(u.UserName))
+                .ToListAsync();
+
+            var userIds = users.Select(u => u.Id).ToList();
+
+            var devices = await db.Devices
+                .Where(d => userIds.Contains(d.UserId))
+                .ToListAsync();
+
+            var tokens = devices
+                .Where(d => !string.IsNullOrWhiteSpace(d.Token) &&
+                            (d.Type == DeviceType.Android || d.Type == DeviceType.Ios))
+                .Select(d => d.Token)
+                .Distinct()
+                .ToList();
+
+            var totalBatches = (int)Math.Ceiling((double)tokens.Count / batchSize);
+
+            for (int i = 0; i < totalBatches; i++)
+            {
+                var currentBatch = tokens.Skip(i * batchSize).Take(batchSize).ToList();
+
+                var tasks = currentBatch.Select(async token =>
+                {
+                    await semaphore.WaitAsync();
+                    try
+                    {
+                        var formBody = new Dictionary<string, string>
+                        {
+                    { "title", title },
+                    { "body", body },
+                    { "token", token },
+                    { "badge", badge.ToString() },
+                    { "link", link ?? "" },
+                    { "other", link ?? "" },
+                    { "tag", Guid.NewGuid().ToString() }
+                        };
+
+                        await FcmSendV2Async(formBody);
+                    }
+                    catch (Exception ex)
+                    {
+                        //_logger.LogError(ex, $"FCM push failed for token: {token}");
+                        Console.WriteLine($"⚠️ FCM push failed for token {ex}");
+                    }
+                    finally
+                    {
+                        semaphore.Release();
+                    }
+                });
+
+                await Task.WhenAll(tasks);
+
+                // Optional: Delay giữa các batch
+                await Task.Delay(1500);
+            }
+        }
+
+        public async Task SendBulkNotificationAsync(List<string> userNames, string content, string title = "FHS", int maxRetry = 3)
+        {
+            // Lấy thông tin thiết bị theo UserName (chuyển sang client-side GroupBy)
+            var userDevices = db.Devices
+                .Include(d => d.User)
+                .Where(d =>
+                    userNames.Contains(d.User.UserName) &&
+                    (d.Type == DeviceType.Android || d.Type == DeviceType.Ios) &&
+                    !string.IsNullOrWhiteSpace(d.Token) &&
+                    !d.Disabled)
+                .AsEnumerable() // Chuyển sang LINQ to Objects để xử lý group
+                .GroupBy(d => d.User.UserName)
+                .Select(g => g.OrderByDescending(d => d.LastConnection).FirstOrDefault())
+                .Where(d => d != null) // tránh null
+                .ToList();
+
+            var data = new HttpV2Body
+            {
+                title = title,
+                body = content,
+                badge = "1"
+            };
+
+            var contextList = userDevices
+                .Select(d => new NotifyRetryContext
+                {
+                    Devices = new List<Device> { d },
+                    Notify = new NotifyDto
+                    {
+                        UserName = d.User.UserName,
+                        Body = content
+                    }
+                })
+                .ToList();
+
+
+            // Gửi song song có kiểm soát retry
+            var tasks = contextList.Select(ctx => SendNotificationWithRetryAsync(ctx, maxRetry, "edu10"));
+            await Task.WhenAll(tasks);
+        }
+
 
 
 

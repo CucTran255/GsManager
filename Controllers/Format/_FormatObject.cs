@@ -51,6 +51,7 @@ namespace GsHoangAnh.Api
                 CardNo = item.CardNo,
                 CardChanged = item.CardChanged,
                 FullNameVi = item.FullNameVi,
+                IsPc = item.IsPc,
 
                 // FirstName = item.FirstName,
                 // LastName = item.LastName,
@@ -100,6 +101,7 @@ namespace GsHoangAnh.Api
                 FullNameVi = item.FullNameVi,
 
                 DesUser = isAdmin ? item.DesUser.Replace(_code1, "").Replace(_code2, "").Replace(_code3, "") : "NOT",
+                IsPc = item.IsPc,
 
                 // Birthdate = item.Birthdate,
                 // FirstName = item.FirstName,
@@ -135,6 +137,7 @@ namespace GsHoangAnh.Api
                 JoinDate = item.JoinDate,
                 //Phone = item.PhoneNumber,
                 Description = item.Description.Replace(_code1, "").Replace(_code2, "").Replace(_code3, ""),
+                IsPc = item.IsPc,
             });
         }
 
@@ -145,6 +148,7 @@ namespace GsHoangAnh.Api
                 Id = item.Id,
                 UserName = item.UserName,
                 JoinDate = item.JoinDate,
+                Email = item.Email,               
 
                 DepartmentCode = item.DepartmentCode,
                 DepartmentName = item.DepartmentName,
@@ -157,7 +161,9 @@ namespace GsHoangAnh.Api
 
                 CardNo = item.CardNo,
                 CardChanged = item.CardChanged,
-                FullNameVi = item.FullNameVi
+                FullNameVi = item.FullNameVi,
+                IsPc = item.IsPc,
+                
             });
         }
 
@@ -881,6 +887,38 @@ namespace GsHoangAnh.Api
                 NameTw = model.NameTw,
                 HrEdu10Code = model.HrEdu10Code,
                 HrEdu10 = model.HrEdu10
+            });
+        }
+        #endregion
+        #region Vehicle
+        protected IQueryable<Object> FormatMgVehicle(IQueryable<MgVehicle> query)
+        {
+            return query.Select(item => new
+            {
+                Code = item.Code,
+                UserName = item.UserName,
+                OwnerName = item.OwnerName,
+                Phone = item.Phone,
+                VehicleType = item.VehicleType,
+                VehicleName = (item.VehicleType == "1" ? "Xe máy" : item.VehicleType == "2" ? "Ôtô" : "Xe khác")
+            });
+        }
+
+        protected IQueryable<Object> FormatMgVehicleIncident(IQueryable<MgVehicleIncident> query)
+        {
+            return query.Select(item => new
+            {
+                Id = item.Id,
+                Code = item.Code,
+                Description = item.Description,
+                ImageUrl = item.ImageUrl,
+                CreateDate = item.CreateDate,
+                Creator = item.Creator,
+                CreatorName = item.CreatorName,
+                Flag = item.Flag,
+                MgVehicle = item.MgVehicle,
+                VehicleType = item.VehicleType,
+                VehicleName = (item.VehicleType == "1" ? "Xe máy" : item.VehicleType == "2" ? "Ôtô" : "Xe khác")
             });
         }
         #endregion

@@ -269,8 +269,8 @@ namespace GsHoangAnh.Api
                 var userName = CurrentUser.UserName;
                 var admin = CurrentUser.Roles.Any(t => t.RoleId == 1);
                 var adminUser = CurrentUser.Roles.Any(t => t.RoleId == 2);
-                var adminUserAllows = new List<int> { 3, 4, 5, 6, 7 };
-                if (admin || (adminUser && adminUserAllows.Contains(roleId) && userId > 7))
+                //var adminUserAllows = new List<int> { 3, 4, 5, 6, 7 };
+                if (admin || (adminUser && roleId >= 3 && userId > 7))
                 {
                     var user = db.Users.FirstOrDefault(t => t.Id == userId);
                     var role = db.Roles.FirstOrDefault(t => t.Id == roleId);

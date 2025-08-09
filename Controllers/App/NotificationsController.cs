@@ -222,15 +222,15 @@ namespace GsHoangAnh.Api
         [HttpPost("tokenRemove")]
         public async Task<IActionResult> DeleteTokenRemove([FromBody] Device body)
         {
-            var found = await db.Devices.FirstOrDefaultAsync(d => d.Token == body.Token);
-            if (found != null)
-            {
-                db.Devices.Remove(found);
+            // var found = await db.Devices.FirstOrDefaultAsync(d => d.Token == body.Token);
+            // if (found != null)
+            // {
+            //     db.Devices.Remove(found);
 
-                await db.SaveChangesAsync();
+            //     await db.SaveChangesAsync();
 
-                return Ok(new { success = true });
-            }
+            //     return Ok(new { success = true });
+            // }
             return Ok();
         }
 

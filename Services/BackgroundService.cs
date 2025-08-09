@@ -72,6 +72,16 @@ namespace GsHoangAnh.Api.Services
                     await notify.SyncFoodOrder();
                 }
             }
+
+            //#3. gửi thông báo note, notify (10 phút rèn luyện)
+            if ((date.Hour == 8 || date.Hour == 20) && (1 <= date.Minute && date.Minute <= 7))
+            {
+                using (var scope = _services.CreateScope())
+                {
+                    var notify = scope.ServiceProvider.GetRequiredService<FirebaseService>();
+                    await notify.NotifyAndNote10Edu();
+                }
+            }
         }
 
         public Task StartAsync(CancellationToken cancellationToken)

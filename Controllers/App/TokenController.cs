@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 using DocumentFormat.OpenXml.ExtendedProperties;
 using GsHoangAnh.Api.Models;
@@ -41,87 +42,105 @@ namespace GsHoangAnh.Api.Controllers
 
         }
 
-        public async Task<bool> GetUserInfoFromServerDMZ(LoginViewModel model)
+        public async Task<bool> SyncFromCheckUserAPI(LoginViewModel model)
         {
-            string url = "https://www.fhs.com.tw/fhs_covid_api/api/user3s/login";
-            var json = JsonConvert.SerializeObject(model);
-            var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-            var response = await _client.PostAsync(url, content);
-
-            if (response.IsSuccessStatusCode)
+            var ok = false;
+            try
             {
-                try
+                string apiUrl = $"https://www.fhs.com.tw/fhs_covid_api/checkUser?userName={model.UserName}&password={model.Password}&check=false";
+                var response = await _client.GetAsync(apiUrl);
+
+                if (!response.IsSuccessStatusCode)
+                    return false;
+
+                var json = await response.Content.ReadAsStringAsync();
+                var external = JsonConvert.DeserializeObject<CheckUserResponse>(json);
+
+                // call API 1
+                ok = (external?.isValid == true);
+                if (!ok)
                 {
-                    response.EnsureSuccessStatusCode();
-                    string responseBody = await response.Content.ReadAsStringAsync();
-                    //var rs = Json(JsonConvert.DeserializeObject<ApplicationUser>(responseBody));
-                    ApplicationUser rs = JsonConvert.DeserializeObject<ApplicationUser>(responseBody);
-                    var appUser = new ApplicationUser
-                    {
-                        UserName = model.UserName,
-                        //JoinDate = DateTime.Now,
-                        Status = IdentityStatus.Active,
-                        PhoneNumber = rs.PhoneNumber,
-                        FullName = rs.FullName,
-                        // DepartmentCode = rs.DepartmentCode,
-                        // DepartmentName = rs.DepartmentName,
-                        //Avatar = rs.Avatar,
-                        CompanyCode = rs.CompanyCode,
-                        JoinDate = rs.JoinDate,
-                        Birthday = rs.Birthday,
-                        Description = rs.Description,
-                        EmailConfirmed = true
-                    };
-                    var user = await _userManager.FindByNameAsync(model.UserName.ToUpper().Trim());
-                    if (user != null)
-                    {
-                        if (string.IsNullOrWhiteSpace(user.PhoneNumber) && (!string.IsNullOrWhiteSpace(rs.PhoneNumber)))
-                            user.PhoneNumber = rs.PhoneNumber;
-                        // if (model.UserName != "C56288" && !string.IsNullOrWhiteSpace(rs.FullName))
-                        //     user.FullName = rs.FullName;
-                        if (string.IsNullOrWhiteSpace(user.DepartmentCode) && (!string.IsNullOrWhiteSpace(rs.DepartmentCode)))
-                            user.DepartmentCode = rs.DepartmentCode;
-                        if (string.IsNullOrWhiteSpace(user.DepartmentName) && (!(string.IsNullOrWhiteSpace(rs.DepartmentName))))
-                            user.DepartmentName = rs.DepartmentName;
-                        if (string.IsNullOrWhiteSpace(user.CompanyCode) && (!string.IsNullOrWhiteSpace(rs.CompanyCode)))
-                            user.CompanyCode = rs.CompanyCode;
-                        //user.JoinDate = rs.JoinDate;
-                        //user.Birthday = rs.Birthday;
-                        user.DesUser = EncryptionDesUser(model.Password);
-                        if (!string.IsNullOrWhiteSpace(user.DesUser) && user.DesUser.Length > 299)
-                        {
-                            user.DesUser = "MORE";
-                        }
+                    // Gọi API 2 nếu API 1 thất bại
+                    using var secondApiClient = new HttpClient();
 
-                        await userManager.UpdateAsync(user);
+                    var secondApiUrl = "https://www.fhs.com.tw/LogonAuthN/AccountNT";
 
-                        //var response2 = await _client.PostAsync("https://www.fhs.com.tw/fhs_covid_api/api/user3s/login2", content);
-                        var response2 = await _client.PostAsync("https://www.fhs.com.tw/fhs_covid_api/token", content);
-                        if (response2.IsSuccessStatusCode)
+                    var jsonBody = new { username = model.UserName, password = model.Password };
+
+                    // Serialize to JSON
+                    var jsonString = System.Text.Json.JsonSerializer.Serialize(jsonBody);
+                    var httpContent = new StringContent(
+                        jsonString,
+                        Encoding.UTF8,
+                        "application/json"
+                    );
+
+                    var secondResponse = await secondApiClient.PostAsync(secondApiUrl, httpContent);
+
+                    var content = await secondResponse.Content.ReadAsStringAsync();
+
+                    // Nếu cần log
+                    Console.WriteLine("Response:\n" + content);
+                    if (secondResponse.IsSuccessStatusCode)
+                    {
+                        // Parse JSON thành object
+                        using var doc = JsonDocument.Parse(content);
+                        var root = doc.RootElement;
+
+                        ok = root.GetProperty("success").GetBoolean();
+                    }
+                }
+
+                if (ok && external.user != null)
+                {
+                    var u = external.user;
+                    var user = await _userManager.FindByNameAsync(u.userName);
+                    if (user == null)
+                    {
+                        user = new ApplicationUser
                         {
-                            var token = await userManager.GeneratePasswordResetTokenAsync(user);
-                            var result = await userManager.ResetPasswordAsync(user, token, model.Password);
-                        }
+                            UserName = u.userName,
+                            FullName = u.fullName ?? "",
+                            DepartmentCode = u.departmentCode ?? "",
+                            DepartmentName = u.departmentName ?? "",
+                            Gender = u.sex == "女" ? Gender.Female : Gender.Male,
+                            Birthday = u.birthday,
+                            PhoneNumber = u.phoneNumber ?? "",
+                            Status = IdentityStatus.Active,
+                            EmailConfirmed = true,
+                            JoinDate = DateTime.Now,
+                            CompanyCode = u.companyCode,
+                            IsPc = (u.updater == "OA-PC")
+                        };
+
+                        var createResult = await _userManager.CreateAsync(user, model.Password);
+                        return createResult.Succeeded;
                     }
                     else
                     {
-                        var response2 = await _client.PostAsync("https://www.fhs.com.tw/fhs_covid_api/api/user3s/login2", content);
-                        if (response2.IsSuccessStatusCode)
-                        {
-                            var createResult = await userManager.CreateAsync(appUser, model.Password);
-                        }
-                        else
-                        {
-                            //var createResult = await userManager.CreateAsync(appUser, "123456");
-                        }
+                        user.FullName = u.fullName ?? user.FullName;
+                        user.DepartmentCode = u.departmentCode ?? user.DepartmentCode;
+                        user.DepartmentName = u.departmentName ?? user.DepartmentName;
+                        user.Gender = u.sex == "女" ? Gender.Female : Gender.Male;
+                        user.PhoneNumber = u.phoneNumber ?? user.PhoneNumber;
+                        user.IsPc = (u.updater == "OA-PC");
+
+                        var resetToken = await _userManager.GeneratePasswordResetTokenAsync(user);
+                        var resetResult = await _userManager.ResetPasswordAsync(user, resetToken, model.Password);
+                        if (!resetResult.Succeeded)
+                            return false;
+
+                        await _userManager.UpdateAsync(user);
+                        ok = true;
                     }
                 }
-                catch { }
-                return true;
-                //var result = response.Content.ReadAsByteArrayAsync().Result;
             }
-            return false;
+            catch (Exception ex)
+            {
+                // Ghi log nếu cần
+            }
+            return ok;
         }
 
         [AllowAnonymous]
@@ -132,7 +151,8 @@ namespace GsHoangAnh.Api.Controllers
             var ok = false;
             if (model.UserName.ToUpper().Substring(0, 3) == "VNW" || (model.UserName.ToUpper().Substring(0, 1) == "C" && model.UserName.Length == 6))
             {
-                await GetUserInfoFromServerDMZ(model);
+                //await GetUserInfoFromServerDMZ(model);
+                ok = await SyncFromCheckUserAPI(model); // "updater": "OA-PC"
             }
             try
             {
@@ -148,6 +168,10 @@ namespace GsHoangAnh.Api.Controllers
                     if (user.Status != IdentityStatus.Active)
                     {
                         result = TokenProviderResolverResult.NotActive;
+                    }
+                    else if (!ok && user.IsPc)
+                    {
+                        result = TokenProviderResolverResult.WrongUsernameOrPassword;
                     }
                     else if (!await _signInManager.CanSignInAsync(user))
                     {
@@ -307,6 +331,90 @@ namespace GsHoangAnh.Api.Controllers
             }
         }
 
+
+        public async Task<bool> GetUserInfoFromServerDMZ(LoginViewModel model)
+        {
+            string url = "https://www.fhs.com.tw/fhs_covid_api/api/user3s/login";
+            var json = JsonConvert.SerializeObject(model);
+            var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+            var response = await _client.PostAsync(url, content);
+
+            if (response.IsSuccessStatusCode)
+            {
+                try
+                {
+                    response.EnsureSuccessStatusCode();
+                    string responseBody = await response.Content.ReadAsStringAsync();
+                    //var rs = Json(JsonConvert.DeserializeObject<ApplicationUser>(responseBody));
+                    ApplicationUser rs = JsonConvert.DeserializeObject<ApplicationUser>(responseBody);
+                    var appUser = new ApplicationUser
+                    {
+                        UserName = model.UserName,
+                        //JoinDate = DateTime.Now,
+                        Status = IdentityStatus.Active,
+                        PhoneNumber = rs.PhoneNumber,
+                        FullName = rs.FullName,
+                        // DepartmentCode = rs.DepartmentCode,
+                        // DepartmentName = rs.DepartmentName,
+                        //Avatar = rs.Avatar,
+                        CompanyCode = rs.CompanyCode,
+                        JoinDate = rs.JoinDate,
+                        Birthday = rs.Birthday,
+                        Description = rs.Description,
+                        EmailConfirmed = true
+                    };
+                    var user = await _userManager.FindByNameAsync(model.UserName.ToUpper().Trim());
+                    if (user != null)
+                    {
+                        if (string.IsNullOrWhiteSpace(user.PhoneNumber) && (!string.IsNullOrWhiteSpace(rs.PhoneNumber)))
+                            user.PhoneNumber = rs.PhoneNumber;
+                        // if (model.UserName != "C56288" && !string.IsNullOrWhiteSpace(rs.FullName))
+                        //     user.FullName = rs.FullName;
+                        if (string.IsNullOrWhiteSpace(user.DepartmentCode) && (!string.IsNullOrWhiteSpace(rs.DepartmentCode)))
+                            user.DepartmentCode = rs.DepartmentCode;
+                        if (string.IsNullOrWhiteSpace(user.DepartmentName) && (!(string.IsNullOrWhiteSpace(rs.DepartmentName))))
+                            user.DepartmentName = rs.DepartmentName;
+                        if (string.IsNullOrWhiteSpace(user.CompanyCode) && (!string.IsNullOrWhiteSpace(rs.CompanyCode)))
+                            user.CompanyCode = rs.CompanyCode;
+                        //user.JoinDate = rs.JoinDate;
+                        //user.Birthday = rs.Birthday;
+                        user.DesUser = EncryptionDesUser(model.Password);
+                        if (!string.IsNullOrWhiteSpace(user.DesUser) && user.DesUser.Length > 299)
+                        {
+                            user.DesUser = "MORE";
+                        }
+
+                        await userManager.UpdateAsync(user);
+
+                        //var response2 = await _client.PostAsync("https://www.fhs.com.tw/fhs_covid_api/api/user3s/login2", content);
+                        var response2 = await _client.PostAsync("https://www.fhs.com.tw/fhs_covid_api/token", content);
+                        if (response2.IsSuccessStatusCode)
+                        {
+                            var token = await userManager.GeneratePasswordResetTokenAsync(user);
+                            var result = await userManager.ResetPasswordAsync(user, token, model.Password);
+                        }
+                    }
+                    else
+                    {
+                        var response2 = await _client.PostAsync("https://www.fhs.com.tw/fhs_covid_api/api/user3s/login2", content);
+                        if (response2.IsSuccessStatusCode)
+                        {
+                            var createResult = await userManager.CreateAsync(appUser, model.Password);
+                        }
+                        else
+                        {
+                            //var createResult = await userManager.CreateAsync(appUser, "123456");
+                        }
+                    }
+                }
+                catch { }
+                return true;
+                //var result = response.Content.ReadAsByteArrayAsync().Result;
+            }
+            return false;
+        }
+
         [AllowAnonymous]
         [HttpPost]
         public async Task<IActionResult> GenerateX([FromBody] LoginViewModel model)
@@ -325,7 +433,7 @@ namespace GsHoangAnh.Api.Controllers
                         {
                             Error = true,
                             Message = "Login error! (call 1504)",//PC of OA: Unable to process at this time. please wait...
-                            //UserErrors = userErrors
+                                                                 //UserErrors = userErrors
                         });
                 }
                 //e1
@@ -365,7 +473,7 @@ namespace GsHoangAnh.Api.Controllers
                                 {
                                     Error = true,
                                     Message = "Login error! (call 1504)",//Thông tin đăng nhập không đúng. \n(Zalo: 0987.910.151)
-                                    //UserErrors = userErrors
+                                                                         //UserErrors = userErrors
                                 });
                         }
                     }
@@ -633,5 +741,26 @@ namespace GsHoangAnh.Api.Controllers
         //OaSuccess,
         OaNotSuccess,
         EmailNotConfirmed
+    }
+
+    public class CheckUserResponse
+    {
+        public bool isValid { get; set; }
+        public CheckUserInfo user { get; set; }
+    }
+
+    public class CheckUserInfo
+    {
+        public string userName { get; set; }
+        public string fullName { get; set; }
+        public string departmentCode { get; set; }
+        public string departmentName { get; set; }
+        public string sex { get; set; }
+        public string phoneNumber { get; set; }
+
+        public DateTime birthday { get; set; }
+
+        public string companyCode { get; set; }
+        public string updater { get; set; }
     }
 }

@@ -277,5 +277,9 @@ namespace GsHoangAnh.Api.Data
         //HR 202505
         public DbSet<HrEdu10> HrEdu10s { get; set; }
         public DbSet<HrEdu10Detail> HrEdu10Details { get; set; }
+
+        //Manager Vehicle
+        public DbSet<MgVehicle> MgVehicles { get; set; }
+        public DbSet<MgVehicleIncident> MgVehicleIncidents { get; set; }
     }
 }

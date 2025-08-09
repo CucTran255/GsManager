@@ -68,6 +68,11 @@ namespace GsHoangAnh.Api
                     supplierCode = "NA";
                     foodDayType = FoodDayType.DiningFactory;
                 }
+                if (supplierCode == "NL")
+                {
+                    supplierCode = "NL";
+                    foodDayType = FoodDayType.HolidayReservation;
+                }
                 //hoanganh-20241025
                 //NhaCungCap
                 if (!string.IsNullOrWhiteSpace(supplierCode) && supplierCode != "EE")
@@ -265,6 +270,12 @@ namespace GsHoangAnh.Api
                 {
                     return Error("Món bạn nhập tương ứng với ngày được chọn đã được thêm rồi!");
                 }
+                if (model.SupplierCode == "NL")
+                {
+                    model.FoodDayType = FoodDayType.HolidayReservation;
+                }
+                if (model.FoodDayType == FoodDayType.HolidayReservation)
+                    model.SupplierCode = "NL";
 
                 string code = DateTime.Now.ToString("yyyyMMdd-HHmmss");
                 db.FoodDays.Add(
@@ -310,7 +321,7 @@ namespace GsHoangAnh.Api
                 && t.FoodDate.Date == model.FoodDate.Date && t.FoodId == model.FoodId);
                 if (foundCheck != null)
                 {
-                    return Error(new{Message="Món bạn nhập tương ứng với ngày được chọn đã được thêm rồi!",model=model,foundCheck=foundCheck});
+                    return Error(new { Message = "Món bạn nhập tương ứng với ngày được chọn đã được thêm rồi!", model = model, foundCheck = foundCheck });
                 }
 
                 var found = db.FoodDays.FirstOrDefault(t => t.Code == code);

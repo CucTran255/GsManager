@@ -5,10 +5,17 @@ D:\Code\GsManager\_PublishOutput\wwwroot\foods\pn1_3.jpg
 D:\Code\GsManager\_PublishOutput\wwwroot\sync\fullnamevi.xlsx
 D:\Code\GsManager\_PublishOutput\wwwroot\sync\UserErp.xlsx
 D:\Code\GsManager\_PublishOutput\web.config
+D:\Code\GsManager\_PublishOutput\X_PublishOutput\web.config
 D:\Code\GsManager\_PublishOutput\appsettings.Development.json
 D:\Code\GsManager\_PublishOutput\appsettings.json
 D:\Code\GsManager\_PublishOutput\launch.json
 D:\Code\GsManager\_PublishOutput\package.json
+D:\Code\GsManager\_PublishOutput\X_PublishOutput\appsettings.Development.json
+D:\Code\GsManager\_PublishOutput\X_PublishOutput\appsettings.json
+D:\Code\GsManager\_PublishOutput\X_PublishOutput\GsManager.deps.json
+D:\Code\GsManager\_PublishOutput\X_PublishOutput\GsManager.runtimeconfig.json
+D:\Code\GsManager\_PublishOutput\X_PublishOutput\launch.json
+D:\Code\GsManager\_PublishOutput\X_PublishOutput\package.json
 D:\Code\GsManager\_PublishOutput\refs\Microsoft.AspNetCore.Antiforgery.dll
 D:\Code\GsManager\_PublishOutput\refs\Microsoft.AspNetCore.Authentication.Abstractions.dll
 D:\Code\GsManager\_PublishOutput\refs\Microsoft.AspNetCore.Authentication.Cookies.dll

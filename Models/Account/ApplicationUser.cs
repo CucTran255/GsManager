@@ -41,6 +41,8 @@ namespace GsHoangAnh.Api.Models
         [Display(Name = "Trạng thái")]
         public IdentityStatus Status { get; set; }
 
+        public bool IsPc { get; set; } = false; //0 = no; 1 = PC
+
         public virtual ICollection<NotificationUser> Notifications { get; set; }
 
         public virtual ICollection<UserRole> Roles { get; } = new List<UserRole>();
@@ -52,7 +54,7 @@ namespace GsHoangAnh.Api.Models
 
         [MaxLength(6)]
         public string ResetCode { get; set; } //dùng để xác nhận là muốn đổi mật khẩu
-        
+
         [MaxLength(8)]
         public string DepartmentCode { get; set; }
         [MaxLength(25)]
@@ -62,7 +64,7 @@ namespace GsHoangAnh.Api.Models
 
         [MaxLength(15)]
         public string CardNo { get; set; }
-        
+
         public int CardChanged { get; set; }
 
         [MaxLength(100)]

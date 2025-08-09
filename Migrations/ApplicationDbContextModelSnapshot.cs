@@ -93,6 +93,9 @@ namespace GsManager.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<bool>("IsPc")
+                        .HasColumnType("bit");
+
                     b.Property<DateTime>("JoinDate")
                         .HasColumnType("datetime2");
 
@@ -1380,6 +1383,79 @@ namespace GsManager.Migrations
                     b.ToTable("ManagerSends");
                 });
 
+            modelBuilder.Entity("GsHoangAnh.Api.Models.MgVehicle", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("OwnerName")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("VehicleType")
+                        .HasMaxLength(1)
+                        .HasColumnType("nvarchar(1)");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("MgVehicles");
+                });
+
+            modelBuilder.Entity("GsHoangAnh.Api.Models.MgVehicleIncident", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .UseIdentityColumn();
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<DateTime>("CreateDate")
+                        .HasMaxLength(21)
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Creator")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("CreatorName")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Flag")
+                        .HasMaxLength(1)
+                        .HasColumnType("nvarchar(1)");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("VehicleType")
+                        .HasMaxLength(1)
+                        .HasColumnType("nvarchar(1)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code");
+
+                    b.ToTable("MgVehicleIncidents");
+                });
+
             modelBuilder.Entity("GsHoangAnh.Api.Models.Notification", b =>
                 {
                     b.Property<int>("Id")
@@ -1901,6 +1977,15 @@ namespace GsManager.Migrations
                     b.Navigation("ManagerSend");
                 });
 
+            modelBuilder.Entity("GsHoangAnh.Api.Models.MgVehicleIncident", b =>
+                {
+                    b.HasOne("GsHoangAnh.Api.Models.MgVehicle", "MgVehicle")
+                        .WithMany("Incidents")
+                        .HasForeignKey("Code");
+
+                    b.Navigation("MgVehicle");
+                });
+
             modelBuilder.Entity("GsHoangAnh.Api.Models.Notification", b =>
                 {
                     b.HasOne("GsHoangAnh.Api.Models.ApplicationUser", "Creator")
@@ -2056,6 +2141,11 @@ namespace GsManager.Migrations
             modelBuilder.Entity("GsHoangAnh.Api.Models.ManagerSend", b =>
                 {
                     b.Navigation("Logs");
+                });
+
+            modelBuilder.Entity("GsHoangAnh.Api.Models.MgVehicle", b =>
+                {
+                    b.Navigation("Incidents");
                 });
 
             modelBuilder.Entity("GsHoangAnh.Api.Models.Notification", b =>

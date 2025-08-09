@@ -21,17 +21,33 @@ namespace GsHoangAnh.Api.Hubs
             return host + ":" + Context.User.GetUserName();
         }
 
-        public async Task Join(string host)
+        // public async Task Join(string host)
+        // {
+        //     await Groups.AddToGroupAsync(Context.ConnectionId, GetGroupName(host));
+        // }
+
+        // public async Task Ping(string message, string host)
+        // {
+        //     await Clients.Group(GetGroupName(host)).SendAsync("Pong", new
+        //     {
+        //         message = message,
+        //         userName = Context.User.GetUserName()
+        //     });
+        // }
+
+        public async Task Join(string groupName)
         {
-            await Groups.AddToGroupAsync(Context.ConnectionId, GetGroupName(host));
+            await Groups.AddToGroupAsync(Context.ConnectionId, groupName);
         }
 
-        public async Task Ping(string message, string host)
+        public async Task Ping(string message, string groupName)
         {
-            await Clients.Group(GetGroupName(host)).SendAsync("Pong", new
+            var user = Context.User?.GetUserName() ?? "UnknownUser";
+
+            await Clients.Group(groupName).SendAsync("Pong", new
             {
                 message = message,
-                userName = Context.User.GetUserName()
+                userName = user
             });
         }
 
@@ -49,19 +65,21 @@ namespace GsHoangAnh.Api.Hubs
             await base.OnDisconnectedAsync(ex);
         }
 
-         // Hàm gửi tin nhắn trực tiếp tới user đích
+        // Hàm gửi tin nhắn trực tiếp tới user đích
         public async Task SendMessageToUser(string message, string toUser)
         {
             var fromUser = Context.User.Identity.Name;
 
             // Gửi tin nhắn cho người nhận
-            await Clients.User(toUser).SendAsync("ReceiveMessage", new {
+            await Clients.User(toUser).SendAsync("ReceiveMessage", new
+            {
                 message = message,
                 fromUser = fromUser
             });
 
             // Gửi lại cho chính người gửi (để hiển thị)
-            await Clients.User(fromUser).SendAsync("ReceiveMessage", new {
+            await Clients.User(fromUser).SendAsync("ReceiveMessage", new
+            {
                 message = message,
                 fromUser = fromUser
             });

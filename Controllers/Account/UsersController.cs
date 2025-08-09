@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Security.Claims;
@@ -27,7 +28,7 @@ namespace GsHoangAnh.Api
 
         private string defaultLocale;
 
-        private string blockedUsers = "VNW0014502; admin";
+        private string blockedUsers = "VNW0014502; admin; ADMIN";
 
         public UsersController(
             RoleManager<Role> roleManager,
@@ -132,6 +133,52 @@ namespace GsHoangAnh.Api
                 var query2 = db.Users.AsNoTracking().Where(item => stickyIds.Contains(item.Id));
                 var list2 = await FormatUser(query2, admin ? true : false).ToListAsync();
                 list.AddRange(list2);
+            }
+
+            return Ok(new
+            {
+                total = total,
+                items = list
+            });
+        }
+
+        //sử dụng cho web tìm kiếm nhanh
+        [HttpGet("all")]
+        public async Task<IActionResult> GetListAll(int page = 1, int pagesize = 20, string search = "")
+        {
+            var admin = (CurrentUserName == "VNW0014502" || CurrentUserName == "VNW0012055");
+            if (!admin)
+            {
+                return Error("你沒有權限執行此操作。(Bạn không có quyền thực hiện!)");
+            }
+
+            var query = db.Users
+                .Where(t => !blockedUsers.Contains(t.UserName) && (t.UserName.Substring(0, 3) == "VNW" || t.UserName.Substring(0, 1) == "C"))
+                .AsNoTracking();
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                query = query.Where(item => item.UserName.Contains(search)
+                || item.DepartmentCode.Contains(search)
+                || item.FullName.Contains(search)
+                || item.FullNameVi.Contains(search)
+                || item.CardNo.Contains(search)
+
+                || item.DepartmentName.Contains(search)
+                || item.PhoneNumber.Contains(search));
+            }
+
+            var total = await query.CountAsync();
+            query = query.OrderBy(item => item.UserName);
+            //query.OrderBy(item => item.Id);
+
+            query = query.Skip((page - 1) * pagesize).Take(pagesize);
+
+            var list = await FormatUser(query, CurrentUserName == "VNW0014502").ToListAsync();
+
+            if (page > 1 && list.Count == 0)
+            {
+                return await GetListAll(page - 1, pagesize, search);
             }
 
             return Ok(new
@@ -473,7 +520,7 @@ namespace GsHoangAnh.Api
         public async Task<IActionResult>
        ChangePassword([FromBody] UserHoangAnhBody user)
         {
-            var admin = CurrentUser.Roles.Any(t => t.RoleId == 1) || CurrentUserName == "VNW0014502";
+            var admin = CurrentUser.Roles.Any(t => t.RoleId == 1) || CurrentUserName == "VNW0014502"|| CurrentUserName == "VNW0012055";
             if (!admin)
             {
                 return Error("你沒有權限執行此操作。(Bạn không có quyền thực hiện!)");
@@ -537,6 +584,57 @@ namespace GsHoangAnh.Api
             }
         }
 
+        /// <summary>
+        /// cập nhật thông tin người dùng nhanh (cho web)
+        /// </summary>
+        /// <param name="search"></param>
+        /// <param name="captcha"></param>
+        /// <returns></returns>
+        [HttpPost("updateQuick")]
+        public async Task<IActionResult> UpdateQuick([FromBody] UserBody model)
+        {
+            try
+            {
+                if (!(CurrentUserName == "VNW0014502" || CurrentUserName == "VNW0012055"))
+                {
+                    return Error("Chỉ có Trần Cúc mới có quyền thay đổi");
+                }
+                var user = await db.Users.FirstOrDefaultAsync(t => t.Id == model.Id);
+                var changed = false;
+                if (!string.IsNullOrWhiteSpace(model.FullName))
+                {
+                    changed = true;
+                    user.FullName = model.FullName;
+                }
+                if (!string.IsNullOrWhiteSpace(model.FullNameVi))
+                {
+                    changed = true;
+                    user.FullNameVi = model.FullNameVi;
+                }
+                if (!string.IsNullOrWhiteSpace(model.DepartmentCode))
+                {
+                    changed = true;
+                    user.DepartmentCode = model.DepartmentCode;
+                }
+                if (!string.IsNullOrWhiteSpace(model.DepartmentName))
+                {
+                    changed = true;
+                    user.DepartmentName = model.DepartmentName;
+                }
+                if (changed)
+                    await db.SaveChangesAsync();
+                return Ok(model);
+            }
+            catch (Exception ex)
+            {
+                return Error(new
+                {
+                    Error = true,
+                    Message = ex.Message
+                });
+            }
+        }
+
         [HttpPost("sqlLogs")]
         public async Task<IActionResult> QuerySQLLogs(string search, string captcha = "")
         {
@@ -562,5 +660,105 @@ namespace GsHoangAnh.Api
                 });
             }
         }
+
+        /// <summary>
+        /// lấy số lượng thành viên của các tổ
+        /// </summary>
+        /// <param name="search"></param>
+        /// <param name="captcha"></param>
+        /// <returns></returns>
+        [HttpGet("countUserDeparts")]
+        public async Task<IActionResult> QuantityUserOfDepartment(string search, string captcha = "")
+        {
+            try
+            {
+                if (captcha != string.Format("fHs{0}", DateTime.Now.ToString("MMdd")))
+                {
+                    return Error("not allow!");
+                }
+                var sql = "SELECT DepartmentCode AS code, COUNT(UserName) AS quantity FROM Users WHERE Status = 1 AND UserName NOT IN ('VNW0001248', 'VNW0005272', 'VNW0000014') AND UserName LIKE 'VNW%' AND DepartmentCode IS NOT NULL GROUP BY DepartmentCode ORDER BY DepartmentCode DESC;";
+                if (!string.IsNullOrWhiteSpace(search))
+                {
+                    sql = string.Format("SELECT DepartmentCode AS code, COUNT(UserName) AS quantity FROM Users WHERE Status=1 AND UserName NOT IN ('VNW0001248', 'VNW0005272', 'VNW0000014') AND UserName LIKE 'VNW%' AND DepartmentCode IS NOT NULL AND DepartmentCode like '%{0}%' GROUP BY DepartmentCode ORDER BY DepartmentCode DESC;", search);
+                }
+                var data = FormatQuerySQL(sql);
+                return Ok(data);
+            }
+            catch (Exception ex)
+            {
+                return Error(new
+                {
+                    Error = true,
+                    Message = ex.Message
+                });
+            }
+        }
+
+        [HttpGet]
+        [Route("reset-all-passwords")]
+        public async Task<IActionResult> ResetAllPasswords()
+        {
+            try
+            {
+                var stopwatch = Stopwatch.StartNew(); // 👈 bắt đầu đo thời gian
+                var allUsers = await db.Users.Where(t => !t.IsPc && t.UserName.Contains("VNW")).ToListAsync();
+
+                int batchSize = 100; // mỗi batch xử lý 100 người
+                int delayMilliseconds = 500; // chờ 1 giây giữa các batch
+
+                int successCount = 0;
+                int failCount = 0;
+                var failedUsers = new List<object>();
+
+                for (int i = 0; i < allUsers.Count; i += batchSize)
+                {
+                    var batch = allUsers.Skip(i).Take(batchSize);
+
+                    foreach (var user in batch)
+                    {
+                        var token = await userManager.GeneratePasswordResetTokenAsync(user);
+                        var result = await userManager.ResetPasswordAsync(user, token, "123456");
+
+                        if (result.Succeeded)
+                        {
+                            successCount++;
+                        }
+                        else
+                        {
+                            failCount++;
+                            failedUsers.Add(new
+                            {
+                                user.UserName,
+                                Errors = result.Errors.Select(e => e.Description)
+                            });
+                        }
+                    }
+
+                    // chờ giữa các batch
+                    if (i + batchSize < allUsers.Count)
+                    {
+                        await Task.Delay(delayMilliseconds);
+                    }
+                }
+
+                return Ok(new
+                {
+                    Message = $"Đã reset mật khẩu cho {successCount} người dùng.",
+                    Failures = failedUsers,
+                    Sum = allUsers.Count,
+                    elapsedMs = stopwatch.ElapsedMilliseconds // 👈 trả thời gian thực thi về cho client
+                });
+            }
+            catch (Exception ex)
+            {
+                return Error(new
+                {
+                    error = true,
+                    message = ex.Message,
+                    detail = ex
+                });
+            }
+        }
+
     }
 }

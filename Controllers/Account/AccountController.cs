@@ -236,5 +236,23 @@ namespace GsHoangAnh.Api
             return Success();
         }
 
+        /// <summary>
+        /// đồng bộ cho fhs note 20250717
+        /// </summary>
+        /// <returns></returns>
+        [HttpGet("getAllUsers")]
+        public async Task<IActionResult> GetAllUsers()
+        {
+            try{
+                var query = db.Users.Where(t=>t.Id>3 && (t.UserName.StartsWith("VNW")||t.UserName.StartsWith("C")));
+                return Ok(FormatUserSmallInfo(query));
+
+            }catch(Exception ex){
+                return Error(new {
+                    message = ex.Message,
+                    ex=ex
+                });
+            }
+        }
     }
 }

@@ -237,7 +237,7 @@ namespace GsHoangAnh.Api
         {
             try
             {
-                if (model.FoodDayType == FoodDayType.GuestHouse)
+                if (model.FoodDayType == FoodDayType.GuestHouse || model.FoodDayType == FoodDayType.HolidayReservation)
                 {
                     model.PlaceCode = "EE";
                 }
