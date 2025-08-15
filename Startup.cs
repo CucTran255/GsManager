@@ -71,6 +71,7 @@ namespace GsHoangAnh.Api
                     builder =>
                             {
                                 builder.EnableRetryOnFailure(5, TimeSpan.FromSeconds(10), null);
+                                builder.CommandTimeout(120);
                             }
                     ));
 
@@ -197,20 +198,20 @@ namespace GsHoangAnh.Api
             services.AddSingleton<IUserIdProvider, NameUserIdProvider>();
 
 
-            // //permission handle
-            // services.AddScoped<IAuthorizationHandler, GsCapAuthorizationHandler>();
-            // services.AddScoped<IAuthorizationHandler, GsLicenseHandler>();
+            //permission handle
+            services.AddScoped<IAuthorizationHandler, GsCapAuthorizationHandler>();
+            services.AddScoped<IAuthorizationHandler, GsLicenseHandler>();
 
-            // // HttpClient cho gửi FCM qua endpoint fhs-vn.web.app
-            // services.AddHttpClient("FcmRelay")
-            //     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-            //     {
-            //         MaxConnectionsPerServer = 100,                          // tăng số kết nối song song tới 1 host
-            //         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-            //         AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
-            //         UseCookies = false
-            //     })
-            //     .SetHandlerLifetime(TimeSpan.FromMinutes(10));             // vòng đời handler trong pool
+            // HttpClient cho gửi FCM qua endpoint fhs-vn.web.app
+            services.AddHttpClient("FcmRelay")
+                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+                {
+                    MaxConnectionsPerServer = 100,                          // tăng số kết nối song song tới 1 host
+                    PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+                    AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+                    UseCookies = false
+                })
+                .SetHandlerLifetime(TimeSpan.FromMinutes(10));             // vòng đời handler trong pool
         }
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.

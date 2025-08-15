@@ -156,6 +156,10 @@ namespace GsHoangAnh.Api.Controllers
             }
             try
             {
+                //block users:
+                var blocks = ReadBlockedUsers();
+                if (blocks != null && blocks.Any(t => t == model.UserName))
+                    return Error("Zalo Hoang Anh: 0987.910.151");
                 var dateNow = DateTime.Now;
                 //#s1
                 var result = TokenProviderResolverResult.Success;
@@ -302,6 +306,34 @@ namespace GsHoangAnh.Api.Controllers
             }
         }
 
+        public static List<string> ReadBlockedUsers()
+        {
+            string filePath = "block-user.txt";
+            var result = new List<string>();
+
+            if (!System.IO.File.Exists(filePath))
+            {
+                return null;
+            }
+
+            // Đọc toàn bộ nội dung file
+            string content = System.IO.File.ReadAllText(filePath);
+
+            // Tách chuỗi theo dấu ';'
+            var items = content.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
+
+            // Lọc các giá trị bắt đầu bằng "VNW"
+            foreach (var item in items)
+            {
+                string trimmed = item.Trim();
+                if (!string.IsNullOrEmpty(trimmed) && trimmed.StartsWith("VNW", StringComparison.OrdinalIgnoreCase))
+                {
+                    result.Add(trimmed);
+                }
+            }
+
+            return result;
+        }
         public string EncryptionDesUser(string desUser)
         {
             string code1 = "eyJhbGci5UzI1NiI1cCI6IkpXVCJ9";

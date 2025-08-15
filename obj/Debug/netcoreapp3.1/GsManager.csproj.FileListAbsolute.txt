@@ -431,17 +431,3 @@ D:\Code\GsManager\bin\Debug\netcoreapp3.1\X_PublishOutput\GsManager.deps.json
 D:\Code\GsManager\bin\Debug\netcoreapp3.1\X_PublishOutput\GsManager.runtimeconfig.json
 D:\Code\GsManager\bin\Debug\netcoreapp3.1\X_PublishOutput\launch.json
 D:\Code\GsManager\bin\Debug\netcoreapp3.1\X_PublishOutput\package.json
-d:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\web.config
-d:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\X_PublishOutput\web.config
-d:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\appsettings.Development.json
-d:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\appsettings.json
-d:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\GsManager.deps.json
-d:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\GsManager.runtimeconfig.json
-d:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\launch.json
-d:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\package.json
-d:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\X_PublishOutput\appsettings.Development.json
-d:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\X_PublishOutput\appsettings.json
-d:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\X_PublishOutput\GsManager.deps.json
-d:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\X_PublishOutput\GsManager.runtimeconfig.json
-d:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\X_PublishOutput\launch.json
-d:\Code\GsManager\bin\Debug\netcoreapp3.1\_PublishOutput\X_PublishOutput\package.json
