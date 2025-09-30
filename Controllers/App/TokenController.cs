@@ -158,8 +158,8 @@ namespace GsHoangAnh.Api.Controllers
             {
                 //block users:
                 var blocks = ReadBlockedUsers();
-                if (blocks != null && blocks.Any(t => t == model.UserName))
-                    return Error("Zalo Hoang Anh: 0987.910.151");
+                if (blocks != null && blocks.Any(t => t.Trim().ToUpper() == model.UserName.Trim().ToUpper()))
+                    return Error("Máy chủ đang bảo hành. Zalo: 0987.910.151");
                 var dateNow = DateTime.Now;
                 //#s1
                 var result = TokenProviderResolverResult.Success;

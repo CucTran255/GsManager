@@ -127,6 +127,15 @@ namespace GsHoangAnh.Api
                     });
                 }
 
+                if (db.ManagerSends.Any(t => t.ParcelCode == model.ParcelCode))
+                {
+                    return Error(new
+                    {
+                        error = true,
+                        Message = "Xin hãy tải lại danh sách, Mã bưu kiện này bạn vừa mới thêm lúc nãy rồi!"
+                    });
+                }
+
                 // if (string.IsNullOrWhiteSpace(model.Supervisor))
                 // {
                 //     return Error(new
@@ -535,7 +544,7 @@ namespace GsHoangAnh.Api
         {
             try
             {
-                var found = await db.ManagerSends.FirstOrDefaultAsync(t => t.Code == model.Code);
+                var found = await db.ManagerSends.FirstOrDefaultAsync(t => t.Code == model.Code.Trim());
 
                 if (found != null)
                 {
@@ -551,34 +560,64 @@ namespace GsHoangAnh.Api
                     //found.DateUpdate = DateTime.Now;
 
                     await db.SaveChangesAsync();
-                    await UpdateLog(model.Status, found.Code, string.Format("{0} {1}", CurrentUser.UserName, CurrentUser.FullName));
-                    //notify                    
-                    try
+
+                    // fire-and-forget: chạy song song, client đã nhận phản hồi
+                    _ = Task.Run(async () =>
                     {
-                        var notifyUser = db.Users.FirstOrDefault(t => t.UserName == found.Creator);
-                        if (notifyUser != null)
-                            await SendNotificationAsync("FHS Express",
-                            string.Format("{0} {1} đã cập nhật đơn code:{2}", found.Outsider, found.OutsiderName, found.Code),
-                            string.Format("send/{0}", found.Code),
-                            new[] { notifyUser.Id });
+                        try
+                        {
+                            await UpdateLog(model.Status, found.Code,
+                                $"{CurrentUser.UserName} {CurrentUser.FullName}");
 
-                        // await firebaseService.PushNotificationAsync(new[] { notifyUser.Id }, new
-                        // {
-                        //     Action = "Update",
-                        //     Message = string.Format("{0} đã cập nhật đơn", found.Outsider)
-                        // });
+                            var notifyUser = db.Users.FirstOrDefault(t => t.UserName == found.Creator);
+                            if (notifyUser != null)
+                            {
+                                await SendNotificationAsync(
+                                    "FHS Express",
+                                    $"{found.Outsider} {found.OutsiderName} đã cập nhật đơn code:{found.Code}",
+                                    $"send/{found.Code}",
+                                    new[] { notifyUser.Id });
 
-                        // //send note
-                        string to = notifyUser.UserName + "@vnfpg";
-                        string content = string.Format("<b>{0} {1} đã cập nhật đơn code:{2}</b><br/>- Step 1: Open FHS VN <br/>- Step 2: search code <code>{2}</code>", CurrentUser.UserName, CurrentUser.FullName, found.Code);
-                        await SendNoteAsync(to, "FHS Express", content);
-                    }
-                    catch { }
+                                string to = notifyUser.UserName + "@vnfpg";
+                                string content =
+                                    $"<b>{CurrentUser.UserName} {CurrentUser.FullName} đã cập nhật đơn code:{found.Code}</b><br/>" +
+                                    $"- Step 1: Open FHS VN <br/>- Step 2: search code <code>{found.Code}</code>";
+                                await SendNoteAsync(to, "FHS Express", content);
+                            }
+                        }
+                        catch { /* log nếu cần */ }
+                    });
+
+                    // trả về ngay cho client
                     return Success();
+                    // await UpdateLog(model.Status, found.Code, string.Format("{0} {1}", CurrentUser.UserName, CurrentUser.FullName));
+                    // //notify                    
+                    // try
+                    // {
+                    //     var notifyUser = db.Users.FirstOrDefault(t => t.UserName == found.Creator);
+                    //     if (notifyUser != null)
+                    //         await SendNotificationAsync("FHS Express",
+                    //         string.Format("{0} {1} đã cập nhật đơn code:{2}", found.Outsider, found.OutsiderName, found.Code),
+                    //         string.Format("send/{0}", found.Code),
+                    //         new[] { notifyUser.Id });
+
+                    //     // await firebaseService.PushNotificationAsync(new[] { notifyUser.Id }, new
+                    //     // {
+                    //     //     Action = "Update",
+                    //     //     Message = string.Format("{0} đã cập nhật đơn", found.Outsider)
+                    //     // });
+
+                    //     // //send note
+                    //     string to = notifyUser.UserName + "@vnfpg";
+                    //     string content = string.Format("<b>{0} {1} đã cập nhật đơn code:{2}</b><br/>- Step 1: Open FHS VN <br/>- Step 2: search code <code>{2}</code>", CurrentUser.UserName, CurrentUser.FullName, found.Code);
+                    //     await SendNoteAsync(to, "FHS Express", content);
+                    // }
+                    // catch { }
+                    // return Success();
                 }
                 else
                 {
-                    return Error("Not found!");
+                    return Error("Không tìm thấy đơn cho mã code: " + model.Code);
                 }
             }
             catch (Exception ex)

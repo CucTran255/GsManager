@@ -231,7 +231,7 @@ namespace GsHoangAnh.Api
             }
             catch
             {
-                
+
             }
             return Success();
         }
@@ -243,14 +243,18 @@ namespace GsHoangAnh.Api
         [HttpGet("getAllUsers")]
         public async Task<IActionResult> GetAllUsers()
         {
-            try{
-                var query = db.Users.Where(t=>t.Id>3 && (t.UserName.StartsWith("VNW")||t.UserName.StartsWith("C")));
+            try
+            {
+                var query = db.Users.Where(t => t.Status == IdentityStatus.Active && t.Id > 3 && (t.UserName.StartsWith("VNW")));// || t.UserName.StartsWith("C")
                 return Ok(FormatUserSmallInfo(query));
 
-            }catch(Exception ex){
-                return Error(new {
+            }
+            catch (Exception ex)
+            {
+                return Error(new
+                {
                     message = ex.Message,
-                    ex=ex
+                    ex = ex
                 });
             }
         }

@@ -16,76 +16,61 @@ using Microsoft.AspNetCore.HttpsPolicy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.SpaServices.Webpack;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
 using Microsoft.IdentityModel.Tokens;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
 using GsHoangAnh.Api.Hubs;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
 using Redsand.Site.Services;
 using Microsoft.AspNetCore.SignalR;
-using System.Net.Http;
 using System.Net;
+using System.Net.Http;
 
 namespace GsHoangAnh.Api
 {
     public class Startup
     {
-        private IConfiguration configuration;
-        private IWebHostEnvironment env;
+        private readonly IConfiguration configuration;
+        private readonly IWebHostEnvironment env;
+
         public Startup(IConfiguration configuration, IWebHostEnvironment env)
         {
             this.configuration = configuration;
             this.env = env;
         }
 
-
-        // This method gets called by the runtime. Use this method to add services to the container.
         public void ConfigureServices(IServiceCollection services)
         {
             services.AddControllers();
 
-            // If using Kestrel:
-            services.Configure<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>(options =>
-            {
-                options.AllowSynchronousIO = true;
-            });
+            // Kestrel/IIS sync IO (giữ theo code cũ)
+            services.Configure<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>(o => o.AllowSynchronousIO = true);
+            services.Configure<IISServerOptions>(o => o.AllowSynchronousIO = true);
 
-            // If using IIS:
-            services.Configure<IISServerOptions>(options =>
-            {
-                options.AllowSynchronousIO = true;
-            });
-            //2021-10-25
+            // DB
             services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseSqlServer(
                     configuration.GetConnectionString("DefaultConnection"),
                     builder =>
-                            {
-                                builder.EnableRetryOnFailure(5, TimeSpan.FromSeconds(10), null);
-                                builder.CommandTimeout(120);
-                            }
-                    ));
+                    {
+                        builder.EnableRetryOnFailure(5, TimeSpan.FromSeconds(10), null);
+                        builder.CommandTimeout(120);
+                    }));
 
+            // Identity
             IdentityBuilder builder = services.AddIdentityCore<ApplicationUser>(options =>
             {
-                // Password settings
                 options.Password.RequireDigit = false;
                 options.Password.RequiredLength = 6;
                 options.Password.RequireNonAlphanumeric = false;
                 options.Password.RequireUppercase = false;
                 options.Password.RequireLowercase = false;
-                // User settings
-                //options.User.RequireUniqueEmail = true;
-                // Lockout settings
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
                 options.Lockout.MaxFailedAccessAttempts = 13;
             });
@@ -93,14 +78,15 @@ namespace GsHoangAnh.Api
             builder
                 .AddEntityFrameworkStores<ApplicationDbContext>()
                 .AddDefaultTokenProviders()
-                .AddUserStore<UserStore<ApplicationUser, Role, ApplicationDbContext, int, IdentityUserClaim<int>, UserRole, IdentityUserLogin<int>, IdentityUserToken<int>, IdentityRoleClaim<int>>>()
+                .AddUserStore<UserStore<ApplicationUser, Role, ApplicationDbContext, int,
+                    IdentityUserClaim<int>, UserRole, IdentityUserLogin<int>, IdentityUserToken<int>, IdentityRoleClaim<int>>>()
                 .AddRoleStore<RoleStore<Role, ApplicationDbContext, int, UserRole, IdentityRoleClaim<int>>>()
                 .AddRoleValidator<RoleValidator<Role>>()
                 .AddRoleManager<RoleManager<Role>>()
                 .AddSignInManager<SignInManager<ApplicationUser>>();
 
+            // JWT
             var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("Chỉ thiên hạ mới trầm trồ, còn ta thì không."));
-
             services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 .AddJwtBearer(options =>
                 {
@@ -122,69 +108,59 @@ namespace GsHoangAnh.Api
                         OnMessageReceived = context =>
                         {
                             if (context.Request.Query.TryGetValue("access_token", out StringValues token))
-                            {
                                 context.Token = token;
-                            }
-
                             return Task.CompletedTask;
                         }
                     };
                 });
-            services.AddCors();
 
+            services.AddCors();
             services.AddMemoryCache();
 
             if (env.IsDevelopment())
             {
-                services.AddHttpsRedirection(options =>
-                {
-                    options.HttpsPort = 5001;
-                });
+                services.AddHttpsRedirection(o => o.HttpsPort = 5001);
             }
-            services.AddControllers(options => options.SuppressOutputFormatterBuffering = true);
 
+            services.AddControllers(o => o.SuppressOutputFormatterBuffering = true);
 
             services.AddSignalR(hubOptions =>
             {
                 hubOptions.MaximumReceiveMessageSize = 32768;
-                // Giữ kết nối lâu hơn, tránh server đóng kết nối sớm
-                hubOptions.KeepAliveInterval = TimeSpan.FromMinutes(1);  // gửi ping 1 phút 1 lần (mặc định 15s)
-                hubOptions.ClientTimeoutInterval = TimeSpan.FromMinutes(2); // client timeout sau 2 phút (mặc định 30s)
-            }).AddJsonProtocol(options =>
-                {
-                    options.PayloadSerializerOptions.WriteIndented = false;
-                });
+                hubOptions.KeepAliveInterval = TimeSpan.FromMinutes(1);
+                hubOptions.ClientTimeoutInterval = TimeSpan.FromMinutes(2);
+            })
+            .AddJsonProtocol(options => { options.PayloadSerializerOptions.WriteIndented = false; });
 
             services.AddMvc()
-            .AddNewtonsoftJson(options =>
-                   options.SerializerSettings.ContractResolver =
-                      new CamelCasePropertyNamesContractResolver());
+                .AddNewtonsoftJson(options =>
+                    options.SerializerSettings.ContractResolver =
+                        new CamelCasePropertyNamesContractResolver());
             services.AddControllersWithViews(options => options.EnableEndpointRouting = false);
-            //services.AddMvc(options => options.EnableEndpointRouting = false);
-            services.AddControllersWithViews(); // enable endpoint routing mặc định
+            services.AddControllersWithViews();
             services.AddRazorPages();
-            //services.AddMvc();
 
+            // Authorization
             services.AddAuthorization(options =>
-           {
-               options.AddPolicy("GsCheckCap", policy =>
-                  policy.Requirements.Add(new GsCapAuthorizationRequirement()));
+            {
+                options.AddPolicy("GsCheckCap", policy => policy.Requirements.Add(new GsCapAuthorizationRequirement()));
+                options.AddPolicy("GsLicense", policy => policy.Requirements.Add(new GsLicenseRequirement()));
+            });
 
-               options.AddPolicy("GsLicense", policy =>
-                  policy.Requirements.Add(new GsLicenseRequirement()));
-           });
-
-            // configuration
+            // Bind AppSettings (nếu bạn dùng ở nơi khác)
             services.Configure<AppSettings>(configuration);
 
-            // background services.
-            services.AddHostedService<Services.BackgroundService>();
+            // Bind FirebaseConfig từ appsettings.json
+            // services.Configure<GsHoangAnh.Api.Services.FirebaseConfig>(
+            //     configuration.GetSection("FirebaseConfig"));
 
-            //singleton services
+            // Background hosted service
+            services.AddHostedService<GsHoangAnh.Api.Services.BackgroundService>();
+
+            // Singletons & scoped
             services.AddSingleton<CancellationTokenSourceProvider>();
             services.AddSingleton<IHttpContextAccessor, HttpContextAccessor>();
 
-            // scoped services 
             services.AddScoped<FhsNoteService>();
             services.AddScoped<FirebaseService>();
             services.AddScoped<LicenseService>();
@@ -197,71 +173,56 @@ namespace GsHoangAnh.Api
             services.AddScoped<MessageService>();
             services.AddSingleton<IUserIdProvider, NameUserIdProvider>();
 
-
-            //permission handle
             services.AddScoped<IAuthorizationHandler, GsCapAuthorizationHandler>();
             services.AddScoped<IAuthorizationHandler, GsLicenseHandler>();
 
-            // HttpClient cho gửi FCM qua endpoint fhs-vn.web.app
+            // HttpClient dùng cho gửi FCM
+            // services.AddHttpClient("FcmRelay")
+            //     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            //     {
+            //         MaxConnectionsPerServer = 100,
+            //         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+            //         AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+            //         UseCookies = false
+            //     })
+            //     .SetHandlerLifetime(TimeSpan.FromMinutes(10));
+
             services.AddHttpClient("FcmRelay")
-                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-                {
-                    MaxConnectionsPerServer = 100,                          // tăng số kết nối song song tới 1 host
-                    PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-                    AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
-                    UseCookies = false
-                })
-                .SetHandlerLifetime(TimeSpan.FromMinutes(10));             // vòng đời handler trong pool
+                    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+                    {
+                        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+                        PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
+                        MaxConnectionsPerServer = 100,              // đủ lưu lượng
+                        AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate,
+                        ConnectTimeout = TimeSpan.FromSeconds(10),  // rút ngắn connect-timeout
+                                                                    // SslOptions = new SslClientAuthenticationOptions { EnabledSslProtocols = SslProtocols.Tls12 } // nếu máy chủ cũ
+                    })
+                    .SetHandlerLifetime(TimeSpan.FromMinutes(10));
+            services.AddHttpClient();  // client mặc định (dùng cho FCM v1)
         }
 
-        // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env, ILoggerFactory loggerFactory)
         {
-
-            // if (env.IsDevelopment())
-            // {
-            //     app.UseDeveloperExceptionPage();
-            // }
-
-            // app.UseHttpsRedirection();
-
-            // app.UseRouting();
-
-            // app.UseAuthorization();
-
-            // app.UseEndpoints(endpoints =>
-            // {
-            //     endpoints.MapControllers();
-            // });
-
             if (env.IsDevelopment())
             {
                 app.UseDeveloperExceptionPage();
             }
             else
             {
-                // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
                 app.UseHsts();
             }
 
             if (!env.IsProduction())
             {
                 app.UseDeveloperExceptionPage();
-                //app.UseDatabaseErrorPage();
             }
             else
             {
                 var debug = configuration.GetValue<bool>("Debug", false);
-                if (debug)
-                {
-                    app.UseDeveloperExceptionPage();
-                    //app.UseDatabaseErrorPage();
-                }
-                else
-                {
-                    app.UseExceptionHandler("/Home/Error");
-                }
+                if (debug) app.UseDeveloperExceptionPage();
+                else app.UseExceptionHandler("/Home/Error");
             }
+
             app.UseDefaultFiles();
             app.UseStaticFiles();
             app.UseRouting();
@@ -271,76 +232,38 @@ namespace GsHoangAnh.Api
                 ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
             });
 
-            app.UseCors(options =>
-            {
-                options.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
-            });
-            //app.UseCors("default");
+            app.UseCors(o => o.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
 
             app.UseAuthentication();
             app.UseAuthorization();
-
-
-            // app.UseSignalR(routes =>
-            // {
-            //     routes.MapHub<MessageHub>("/messagehub");
-            // });
-
-
 
             if (env.IsDevelopment())
             {
                 var os = System.Runtime.InteropServices.RuntimeInformation.OSDescription.ToLower();
                 if (!os.Contains("linux"))
                 {
-                    var BundleAnalyzer = configuration.GetValue<bool>("BundleAnalyzer", false);
-                    try
-                    {
-                        // app.UseWebpackDevMiddleware(new WebpackDevMiddlewareOptions
-                        // {
-                        //     HotModuleReplacement = true,
-                        //     ReactHotModuleReplacement = true,
-                        //     ConfigFile = BundleAnalyzer ? "WebPackConfigs/webpack.config.stats.js" : "WebPackConfigs/webpack.config.js",
-                        // });
-                    }
-                    catch (Exception eh)
-                    {
-                        var mess = eh.Message;
-                    }
-                    app.UseHttpsRedirection();
+                    try { app.UseHttpsRedirection(); } catch { }
                 }
             }
 
             app.UseEndpoints(endpoints =>
-                       {
-                           endpoints.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
-                           //    endpoints.MapControllerRoute(
-                           //        name: "default",
-                           //        pattern: "{controller}/{action=Index}/{id?}");
+            {
+                endpoints.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
+                endpoints.MapControllerRoute(
+                    name: "token",
+                    pattern: "token",
+                    defaults: new { controller = "token", action = "generate" });
 
-                           endpoints.MapControllerRoute(
-                              name: "token",
-                              pattern: "token",
-                              defaults: new { controller = "token", action = "generate" });
-                           // ✅ Quan trọng: Map SignalR Hub ở đây với auth
-                           endpoints.MapHub<MessageHub>("/messagehub").RequireAuthorization(); // bắt buộc xác thực JWT
-                       });
+                // SignalR (yêu cầu JWT)
+                endpoints.MapHub<MessageHub>("/messagehub").RequireAuthorization();
+            });
 
             app.UseSpa(spa =>
             {
                 spa.Options.SourcePath = "ClientApp";
-
-                if (env.IsDevelopment())
+                if (env.IsDevelopment() || env.IsProduction())
                 {
                     spa.Options.StartupTimeout = TimeSpan.FromSeconds(300);
-                    //spa.UseReactDevelopmentServer(npmScript: "start");
-
-                    //spa.UseProxyToSpaDevelopmentServer("http://localhost:3000");
-                }
-                if (env.IsProduction())
-                {
-                    spa.Options.StartupTimeout = TimeSpan.FromSeconds(300);
-                    // spa.UseReactDevelopmentServer(npmScript: "start");
                 }
             });
         }

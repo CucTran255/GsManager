@@ -742,6 +742,119 @@ namespace GsManager.Migrations
                     b.ToTable("FoodOrderDetails");
                 });
 
+            modelBuilder.Entity("GsHoangAnh.Api.Models.FoodParty", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .UseIdentityColumn();
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("GroupCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("NameTw")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NameVi")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Status")
+                        .HasMaxLength(1)
+                        .HasColumnType("nvarchar(1)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("FoodParties");
+                });
+
+            modelBuilder.Entity("GsHoangAnh.Api.Models.FoodPartyMenu", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .UseIdentityColumn();
+
+                    b.Property<int>("FoodPartyId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("GroupCode")
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)");
+
+                    b.Property<string>("Image")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("NameTw")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NameVi")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .HasMaxLength(1)
+                        .HasColumnType("nvarchar(1)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FoodPartyId");
+
+                    b.ToTable("FoodPartyMenus");
+                });
+
+            modelBuilder.Entity("GsHoangAnh.Api.Models.FoodPartyOrder", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.Property<DateTime>("CreateDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Customer")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("CustomerName")
+                        .HasMaxLength(55)
+                        .HasColumnType("nvarchar(55)");
+
+                    b.Property<int>("MenuId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("PartyDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .HasMaxLength(1)
+                        .HasColumnType("nvarchar(1)");
+
+                    b.Property<decimal>("Total")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("FoodPartyOrders");
+                });
+
             modelBuilder.Entity("GsHoangAnh.Api.Models.FoodSupplier", b =>
                 {
                     b.Property<string>("Code")
@@ -1946,6 +2059,17 @@ namespace GsManager.Migrations
                     b.Navigation("FoodOrder");
                 });
 
+            modelBuilder.Entity("GsHoangAnh.Api.Models.FoodPartyMenu", b =>
+                {
+                    b.HasOne("GsHoangAnh.Api.Models.FoodParty", "FoodParty")
+                        .WithMany("Menus")
+                        .HasForeignKey("FoodPartyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("FoodParty");
+                });
+
             modelBuilder.Entity("GsHoangAnh.Api.Models.HrEdu10Detail", b =>
                 {
                     b.HasOne("GsHoangAnh.Api.Models.HrEdu10", "HrEdu10")
@@ -2124,6 +2248,11 @@ namespace GsManager.Migrations
                     b.Navigation("Details");
 
                     b.Navigation("Logs");
+                });
+
+            modelBuilder.Entity("GsHoangAnh.Api.Models.FoodParty", b =>
+                {
+                    b.Navigation("Menus");
                 });
 
             modelBuilder.Entity("GsHoangAnh.Api.Models.FoodSupplier", b =>

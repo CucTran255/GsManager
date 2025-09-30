@@ -258,6 +258,10 @@ namespace GsHoangAnh.Api.Data
 
         public DbSet<FoodSync> FoodSyncs { get; set; }
 
+        public DbSet<FoodParty> FoodParties { get; set; }
+        public DbSet<FoodPartyMenu> FoodPartyMenus { get; set; }
+        public DbSet<FoodPartyOrder> FoodPartyOrders { get; set; }
+
         //CEMS
         public DbSet<CemsFactory> CemsFactories { get; set; }
         public DbSet<CemsCheckTemp> CemsCheckTemps { get; set; }

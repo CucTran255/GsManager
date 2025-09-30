@@ -443,6 +443,32 @@ namespace GsHoangAnh.Api
 
             return value;
         }
+
+        [HttpPost("notify")]
+        public async Task<IActionResult> NotifyTest(
+    [FromBody] NotifyRequest request)
+        {
+            try
+            {
+                using (var scope = _services.CreateScope())
+                {
+                    var notify = scope.ServiceProvider.GetRequiredService<FirebaseService>();
+                    await notify.NotifyTest(request.AllUserNames, request.Title, request.Content);
+                    return Success();
+                }
+            }
+            catch (Exception ex)
+            {
+                return Error(new { Message = ex.Message, Detail = ex });
+            }
+        }
+
+        public class NotifyRequest
+        {
+            public List<string> AllUserNames { get; set; }
+            public string Title { get; set; } = "FHS Test";
+            public string Content { get; set; } = "Content test";
+        }
     }
     public class SyncItem
     {

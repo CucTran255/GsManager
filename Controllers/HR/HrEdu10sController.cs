@@ -603,14 +603,17 @@ namespace GsHoangAnh.Api
             try
             {
                 var admin = CurrentUser.Roles.Any(t => t.RoleId == 1 || t.RoleId == 5);
-                var adminDepart = CurrentUser.Roles.Any(t => t.RoleId == 1 || t.RoleId == 12);
+                var adminDepart = CurrentUser.Roles.Any(t => t.RoleId == 1 || t.RoleId == 10);
                 var codeDepartBig = CurrentUser.DepartmentCode.Substring(0, 2) + "0"; // vd: "01" dành cho bộ phận
                 var codeDepart = CurrentUser.DepartmentCode.Substring(0, 3); // vd: "01" dành cho tổ
 
                 var query = db.HrEdu10s
                     .Include(c => c.Details)
                     .Where(t =>
-                    (string.IsNullOrWhiteSpace(departCode)
+                    //admin
+                    (string.IsNullOrWhiteSpace(departCode) && (adminDepart || admin))
+                    //members
+                    || ((string.IsNullOrWhiteSpace(departCode)
                     || t.Code.StartsWith("ALG-" + departCode)
                          || t.Code.StartsWith("BLG-" + departCode))
                     && (t.Code.StartsWith("ALG-" + codeDepart)
@@ -628,7 +631,7 @@ namespace GsHoangAnh.Api
                          || t.Signer.Contains(search)
                          || t.SignerName.Contains(search)
                          || t.Members.Contains(search)
-                         || t.SentDeparts.Contains(search))
+                         || t.SentDeparts.Contains(search)))
                     )
                     .AsNoTracking();
                 query = query.OrderByDescending(t => t.CreateDate);

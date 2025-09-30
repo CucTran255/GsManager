@@ -706,6 +706,51 @@ namespace GsHoangAnh.Api
             });
         }
 
+        protected IQueryable<Object> FormatFoodParty(IQueryable<FoodParty> query)
+        {
+            return query.Select(model => new
+            {
+                Id = model.Id,
+                NameVi = model.NameVi,
+                NameTw = model.NameTw,
+                Price = model.Price,
+                Quantity = model.Description,
+                Status = model.Status,
+                SupplierCode = model.GroupCode
+            });
+        }
+
+        protected IQueryable<Object> FormatFoodPartyMenu(IQueryable<FoodPartyMenu> query)
+        {
+            return query.Select(model => new
+            {
+                Id = model.Id,
+                NameVi = model.NameVi,
+                NameTw = model.NameTw,
+                FoodPartyId = model.FoodPartyId,
+                Image = model.Image,
+                Status = model.Status,
+                SupplierCode = model.GroupCode,
+                SortOrder = model.SortOrder
+            });
+        }
+
+        protected IQueryable<Object> FormatFoodPartyOrder(IQueryable<FoodPartyOrder> query)
+        {
+            return query.Select(model => new
+            {
+                Code = model.Code,
+                Customer = model.Customer,
+                CustomerName = model.CustomerName,
+                Quantity = model.Quantity,
+                MenuId = model.MenuId,
+                Status = model.Status,
+                PartyDate = model.PartyDate,
+                Total = model.Total,
+                CreateDate = model.CreateDate,
+            });
+        }
+
         #region CEMS
         protected IQueryable<Object> FormatCemsFactory(IQueryable<CemsFactory> query)
         {

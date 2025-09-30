@@ -1,160 +1,164 @@
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
-using System.Net;
-using Microsoft.Extensions.Configuration;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Serialization;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
-using GsHoangAnh.Site;
 using GsHoangAnh.Api.Data;
 using GsHoangAnh.Api.Models;
-using System.Net.Http;
-//using Google.Apis.Auth.OAuth2;
-using System.Web;
-using Microsoft.Data.SqlClient;
-using System.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace GsHoangAnh.Api.Services
 {
     public class SyncNotifyService
     {
-        ApplicationDbContext db;
-        FirebaseConfig config = new FirebaseConfig();
+        private readonly ApplicationDbContext _db;
+        private readonly ILogger<SyncNotifyService> _logger;
 
-        string host;
-
-        public SyncNotifyService(ApplicationDbContext db, IOptionsSnapshot<AppSettings> appSettings, IHttpContextAccessor httpcontextAcc)
+        public SyncNotifyService(ApplicationDbContext db, ILogger<SyncNotifyService> logger)
         {
-            this.db = db;
-            this.config = appSettings.Value.FirebaseConfig;
-            this.host = httpcontextAcc.HttpContext != null ? httpcontextAcc.HttpContext.Request.Host.Host : "unknow";
+            _db = db ?? throw new ArgumentNullException(nameof(db));
+            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
+
+        /// <summary>
+        /// Đồng bộ đơn ăn trong ngày vào bảng FoodSyncs.
+        /// Chỉ lấy fo.Status = Confirm | Finish và gộp theo người dùng trong ngày hiện tại.
+        /// </summary>
         public async Task SyncFoodOrder()
         {
             try
             {
-                // Lấy dữ liệu bằng LINQ
-                var foodOrders = await (from fo in db.FoodOrders
-                                        join u in db.Users on fo.UserName equals u.UserName
-                                        where fo.OrderDate.Date == DateTime.Now.Date //&& fo.MealType == MealType.Dinner
-                                        && (fo.Status == StatusOrder.Confirm || fo.Status == StatusOrder.Finish)
-                                        group fo by new
-                                        {
-                                            fo.OrderDate,
-                                            u.CardNo,
-                                            fo.UserName,
-                                            u.FullName,
-                                            fo.SupplierCode
-                                        } into g
-                                        select new
-                                        {
-                                            LogTime = g.Key.OrderDate,
-                                            CardNo = g.Key.CardNo,
-                                            PsnNo = g.Key.UserName,
-                                            PsnName = g.Key.FullName,
-                                            Other = g.Sum(fo => fo.Total),
-                                            CtrlNo = g.Key.SupplierCode == "NA" ? "42" : "30",
-                                            CtrlName = g.Key.SupplierCode == "NA" ? "河城" : "明華"
-                                        }).ToListAsync();
-                // Kiểm tra nếu không có dữ liệu thì thoát luôn
-                if (!foodOrders.Any())
+                var today = DateTime.Today;
+                var tomorrow = today.AddDays(1);
+
+                // Lấy dữ liệu trong NGÀY hiện tại, dịch tốt về SQL Server
+                var raw = await (
+                    from fo in _db.FoodOrders
+                    join u in _db.Users on fo.UserName equals u.UserName
+                    where fo.OrderDate >= today && fo.OrderDate < tomorrow
+                          && (fo.Status == StatusOrder.Confirm || fo.Status == StatusOrder.Finish)
+                    select new
+                    {
+                        fo.OrderDate,
+                        u.CardNo,
+                        fo.UserName,
+                        u.FullName,
+                        fo.SupplierCode,
+                        fo.Total
+                    }
+                ).ToListAsync();
+
+                if (raw.Count == 0)
                 {
+                    _logger.LogInformation("[SyncFoodOrder] Không có dữ liệu trong ngày {date}.", today.ToString("yyyy-MM-dd"));
                     return;
                 }
 
-                // Đồng bộ dữ liệu vào bảng FoodSyncs
-                var foodSyncs = foodOrders.Select(order => new FoodSync
+                // Gom nhóm theo người + NCC, 1 dòng/người (trong ngày)
+                var grouped = raw
+                    .GroupBy(x => new { x.UserName, x.FullName, x.CardNo, x.SupplierCode })
+                    .Select(g => new
+                    {
+                        // Lưu logTime = today để đồng nhất trong ngày
+                        LogTime = today,
+                        CardNo = g.Key.CardNo,
+                        PsnNo = g.Key.UserName,
+                        PsnName = g.Key.FullName,
+                        Other = g.Sum(z => z.Total),
+                        CtrlNo = g.Key.SupplierCode == "NA" ? "42" : "30",
+                        CtrlName = g.Key.SupplierCode == "NA" ? "河城" : "明華"
+                    })
+                    .ToList();
+
+                if (grouped.Count == 0)
                 {
-                    LogTime = order.LogTime,
-                    CardNo = order.CardNo ?? "NO",
-                    UserName = order.PsnNo,
-                    PsnName = order.PsnName,
-                    CtrlNo = order.CtrlNo,
-                    CtrlName = order.CtrlName,
-                    Other = order.Other % 1 == 0 ? ((int)order.Other).ToString() : order.Other.ToString("0.##"),
+                    _logger.LogInformation("[SyncFoodOrder] Không có dữ liệu sau khi nhóm.");
+                    return;
+                }
+
+                // Chuẩn bị entity để insert
+                var toInsert = grouped.Select(x => new FoodSync
+                {
+                    LogTime = x.LogTime,
+                    CardNo = string.IsNullOrWhiteSpace(x.CardNo) ? "NO" : x.CardNo,
+                    UserName = x.PsnNo,
+                    PsnName = x.PsnName,
+                    CtrlNo = x.CtrlNo,
+                    CtrlName = x.CtrlName,
+                    Other = FormatOther(x.Other),
                     DateCreated = DateTime.Now,
-                    Flag = "N", // Cập nhật giá trị Flag nếu cần
-                    TransferTime = DateTime.Now // Sử dụng thời gian hiện tại hoặc giá trị khác hợp lý
+                    Flag = "N",
+                    TransferTime = DateTime.Now
                 }).ToList();
 
-                // Lấy danh sách các dòng FoodSyncs có LogTime trong 3 ngày gần nhất
-                var fiveDaysAgo = DateTime.Now.AddDays(-3);
+                // Lọc trùng trong 3 ngày gần nhất theo (CardNo, LogTime)
+                var threeDaysAgo = DateTime.Now.AddDays(-3);
 
-                // Lấy danh sách LogTime & CardNo để sử dụng trong truy vấn
-                var existingFoodSyncs = await db.FoodSyncs
-                    .Where(f => f.LogTime >= fiveDaysAgo)
+                var existedPairs = await _db.FoodSyncs
+                    .Where(f => f.LogTime >= threeDaysAgo)
                     .Select(f => new { f.CardNo, f.LogTime })
                     .ToListAsync();
 
-                // Chuyển danh sách thành HashSet để tìm kiếm nhanh hơn
-                var existingSyncSet = new HashSet<(string, DateTime)>(existingFoodSyncs.Select(f => (f.CardNo, f.LogTime)));
+                var existedSet = new HashSet<(string CardNo, DateTime LogTime)>(
+                    existedPairs.Select(e => (e.CardNo ?? "NO", e.LogTime.Date))
+                );
 
-                var newFoodSyncs = foodSyncs
-                    .Where(fs => !existingSyncSet.Contains((fs.CardNo, fs.LogTime)))
+                var newRows = toInsert
+                    .Where(fs => !existedSet.Contains((fs.CardNo ?? "NO", fs.LogTime.Date)))
                     .ToList();
 
-                // Nếu có bản ghi mới thì thêm vào bảng
-                if (newFoodSyncs.Any())
+                if (newRows.Count > 0)
                 {
-                    await db.FoodSyncs.AddRangeAsync(newFoodSyncs);
-                    await db.SaveChangesAsync();
+                    await _db.FoodSyncs.AddRangeAsync(newRows);
+                    await _db.SaveChangesAsync();
+                    _logger.LogInformation("[SyncFoodOrder] Đã thêm {count} dòng FoodSync.", newRows.Count);
                 }
-
+                else
+                {
+                    _logger.LogInformation("[SyncFoodOrder] Không có dòng mới để thêm.");
+                }
             }
             catch (Exception ex)
             {
-                string errorFilePath = "errors-food-sync.txt";
-                string warningFilePath = "warnings-food-sync.txt";
-                string errorMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Error: {ex.Message}\n";
-                string warningMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Warning: {ex.ToString()}\n";
-
-                try
-                {
-                    // Tạo file lỗi nếu chưa tồn tại
-                    if (!File.Exists(errorFilePath))
-                    {
-                        File.WriteAllText(errorFilePath, "");
-                    }
-
-                    // Đọc lỗi cũ nếu có
-                    var existingErrors = File.ReadAllText(errorFilePath);
-
-                    // Ghi lỗi mới lên đầu file
-                    File.WriteAllText(errorFilePath, errorMessage + existingErrors);
-                }
-                catch (Exception fileEx)
-                {
-                    Console.WriteLine($"Failed to write error log: {fileEx.Message}");
-                }
-
-                try
-                {
-                    // Tạo file cảnh báo nếu chưa tồn tại
-                    if (!File.Exists(warningFilePath))
-                    {
-                        File.WriteAllText(warningFilePath, "");
-                    }
-
-                    // Đọc cảnh báo cũ nếu có
-                    var existingWarnings = File.ReadAllText(warningFilePath);
-
-                    // Ghi cảnh báo mới lên đầu file
-                    File.WriteAllText(warningFilePath, warningMessage + existingWarnings);
-                }
-                catch (Exception fileEx)
-                {
-                    Console.WriteLine($"Failed to write warning log: {fileEx.Message}");
-                }
+                _logger.LogError(ex, "[SyncFoodOrder] Lỗi xử lý.");
+                WriteErrorFiles(ex);
             }
         }
 
+        private static string FormatOther(decimal value)
+        {
+            // Nếu là số nguyên -> "123", ngược lại -> "123.45"
+            if (decimal.Truncate(value) == value)
+                return ((int)value).ToString(CultureInfo.InvariantCulture);
+            return value.ToString("0.##", CultureInfo.InvariantCulture);
+        }
 
+        private static void WriteErrorFiles(Exception ex)
+        {
+            var logDir = Path.Combine(AppContext.BaseDirectory, "logs");
+            Directory.CreateDirectory(logDir);
+
+            var errorFile = Path.Combine(logDir, "errors-food-sync.txt");
+            var warnFile  = Path.Combine(logDir, "warnings-food-sync.txt");
+
+            var errorMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Error: {ex.Message}{Environment.NewLine}";
+            var warningMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Warning: {ex}{Environment.NewLine}";
+
+            try
+            {
+                var existing = File.Exists(errorFile) ? File.ReadAllText(errorFile) : string.Empty;
+                File.WriteAllText(errorFile, errorMessage + existing);
+            }
+            catch { /* ignore */ }
+
+            try
+            {
+                var existing = File.Exists(warnFile) ? File.ReadAllText(warnFile) : string.Empty;
+                File.WriteAllText(warnFile, warningMessage + existing);
+            }
+            catch { /* ignore */ }
+        }
     }
 }

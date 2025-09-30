@@ -5,17 +5,10 @@ D:\Code\GsManager\_PublishOutput\wwwroot\foods\pn1_3.jpg
 D:\Code\GsManager\_PublishOutput\wwwroot\sync\fullnamevi.xlsx
 D:\Code\GsManager\_PublishOutput\wwwroot\sync\UserErp.xlsx
 D:\Code\GsManager\_PublishOutput\web.config
-D:\Code\GsManager\_PublishOutput\X_PublishOutput\web.config
 D:\Code\GsManager\_PublishOutput\appsettings.Development.json
 D:\Code\GsManager\_PublishOutput\appsettings.json
 D:\Code\GsManager\_PublishOutput\launch.json
 D:\Code\GsManager\_PublishOutput\package.json
-D:\Code\GsManager\_PublishOutput\X_PublishOutput\appsettings.Development.json
-D:\Code\GsManager\_PublishOutput\X_PublishOutput\appsettings.json
-D:\Code\GsManager\_PublishOutput\X_PublishOutput\GsManager.deps.json
-D:\Code\GsManager\_PublishOutput\X_PublishOutput\GsManager.runtimeconfig.json
-D:\Code\GsManager\_PublishOutput\X_PublishOutput\launch.json
-D:\Code\GsManager\_PublishOutput\X_PublishOutput\package.json
 D:\Code\GsManager\_PublishOutput\refs\Microsoft.AspNetCore.Antiforgery.dll
 D:\Code\GsManager\_PublishOutput\refs\Microsoft.AspNetCore.Authentication.Abstractions.dll
 D:\Code\GsManager\_PublishOutput\refs\Microsoft.AspNetCore.Authentication.Cookies.dll
@@ -276,6 +269,9 @@ D:\Code\GsManager\_PublishOutput\DocumentFormat.OpenXml.dll
 D:\Code\GsManager\_PublishOutput\ExcelNumberFormat.dll
 D:\Code\GsManager\_PublishOutput\Flurl.dll
 D:\Code\GsManager\_PublishOutput\Flurl.Http.dll
+D:\Code\GsManager\_PublishOutput\Google.Apis.dll
+D:\Code\GsManager\_PublishOutput\Google.Apis.Auth.dll
+D:\Code\GsManager\_PublishOutput\Google.Apis.Core.dll
 D:\Code\GsManager\_PublishOutput\IdentityModel.dll
 D:\Code\GsManager\_PublishOutput\MailKit.dll
 D:\Code\GsManager\_PublishOutput\Microsoft.AspNetCore.Authentication.JwtBearer.dll
@@ -351,6 +347,7 @@ D:\Code\GsManager\_PublishOutput\SixLabors.Core.dll
 D:\Code\GsManager\_PublishOutput\SixLabors.Fonts.dll
 D:\Code\GsManager\_PublishOutput\SixLabors.ImageSharp.dll
 D:\Code\GsManager\_PublishOutput\SixLabors.ImageSharp.Drawing.dll
+D:\Code\GsManager\_PublishOutput\System.CodeDom.dll
 D:\Code\GsManager\_PublishOutput\System.Collections.Immutable.dll
 D:\Code\GsManager\_PublishOutput\System.ComponentModel.Annotations.dll
 D:\Code\GsManager\_PublishOutput\System.Configuration.ConfigurationManager.dll
@@ -361,6 +358,7 @@ D:\Code\GsManager\_PublishOutput\System.Drawing.Common.dll
 D:\Code\GsManager\_PublishOutput\System.IdentityModel.Tokens.Jwt.dll
 D:\Code\GsManager\_PublishOutput\System.IO.FileSystem.AccessControl.dll
 D:\Code\GsManager\_PublishOutput\System.IO.Packaging.dll
+D:\Code\GsManager\_PublishOutput\System.Management.dll
 D:\Code\GsManager\_PublishOutput\System.Runtime.Caching.dll
 D:\Code\GsManager\_PublishOutput\System.Runtime.CompilerServices.Unsafe.dll
 D:\Code\GsManager\_PublishOutput\System.Security.AccessControl.dll
