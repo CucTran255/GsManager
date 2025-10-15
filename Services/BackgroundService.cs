@@ -64,7 +64,7 @@ namespace GsHoangAnh.Api.Services
             }
 
             // 8h / 20h: phút 01~07 → gửi notify 10 phút
-            if ((date.Hour == 14 && (11 <= date.Minute && date.Minute <= 15)) || (date.Hour == 8 || date.Hour == 20) && (1 <= date.Minute && date.Minute <= 7))
+            if ((date.Hour == 11 && (10 <= date.Minute && date.Minute <= 15)) || (date.Hour == 8 || date.Hour == 20) && (1 <= date.Minute && date.Minute <= 7))
             {
                 LogFoodSync("D" + date.Hour);
                 using (var scope = _services.CreateScope())

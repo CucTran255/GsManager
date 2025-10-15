@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("GsManager")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c11e1eb2d71e7ad293b1ac5e3df47cc4f6d41ccc")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+e6f04cebc041867ee9a81fe797032bb84709ceb5")]
 [assembly: System.Reflection.AssemblyProductAttribute("GsManager")]
 [assembly: System.Reflection.AssemblyTitleAttribute("GsManager")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

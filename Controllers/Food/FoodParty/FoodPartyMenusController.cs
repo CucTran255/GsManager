@@ -124,7 +124,7 @@ namespace GsHoangAnh.Api
                     var at = await uploadService.UploadFileAsync(new UploadBody
                     {
                         File = model.File,
-                        //Path = model.Path,
+                        Path = model.Path,
                         ChangeNameTo = DateTime.Now.ToString("yyyy-MM-dd-HH-mm-ss"),
                         ImageWidth = model.ImageWidth,
                         ImageHeight = model.ImageHeight,

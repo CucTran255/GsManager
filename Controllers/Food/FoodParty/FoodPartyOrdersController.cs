@@ -86,7 +86,7 @@ namespace GsHoangAnh.Api
                 //system 
                 model.Customer = CurrentUserName;
                 model.CustomerName = CurrentUser.FullName;
-                model.Code = DateTime.Now.ToString("yyyMMdd-HHmm"); // sinh mã đơn hàng
+                model.Code = DateTime.Now.ToString("yyyMMddHHmm"); // sinh mã đơn hàng
                 if (db.FoodPartyOrders.Find(model.Code) != null)
                 {
                     model.Code = DateTime.Now.AddMinutes(1).ToString("yyyMMdd-HHmm");
@@ -135,6 +135,9 @@ namespace GsHoangAnh.Api
             {
                 var found = await db.FoodPartyOrders.FirstOrDefaultAsync(o => o.Code == code);
                 if (found == null) return Error("Not found!");
+                if(found.Status!="1"){
+                    return Error("Đơn này đã được duyệt vì vậy không thể xóa!");
+                }
 
                 db.FoodPartyOrders.Remove(found);
                 await db.SaveChangesAsync();

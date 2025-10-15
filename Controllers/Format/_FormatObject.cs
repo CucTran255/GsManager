@@ -714,9 +714,9 @@ namespace GsHoangAnh.Api
                 NameVi = model.NameVi,
                 NameTw = model.NameTw,
                 Price = model.Price,
-                Quantity = model.Description,
                 Status = model.Status,
-                SupplierCode = model.GroupCode
+                GroupCode = model.GroupCode,
+                Description = model.Description
             });
         }
 
@@ -730,7 +730,7 @@ namespace GsHoangAnh.Api
                 FoodPartyId = model.FoodPartyId,
                 Image = model.Image,
                 Status = model.Status,
-                SupplierCode = model.GroupCode,
+                GroupCode = model.GroupCode,
                 SortOrder = model.SortOrder
             });
         }

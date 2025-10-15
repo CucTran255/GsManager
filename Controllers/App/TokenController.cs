@@ -159,7 +159,7 @@ namespace GsHoangAnh.Api.Controllers
                 //block users:
                 var blocks = ReadBlockedUsers();
                 if (blocks != null && blocks.Any(t => t.Trim().ToUpper() == model.UserName.Trim().ToUpper()))
-                    return Error("Máy chủ đang bảo hành. Zalo: 0987.910.151");
+                    return Error("Máy chủ đang bảo hành. Call: 1502");
                 var dateNow = DateTime.Now;
                 //#s1
                 var result = TokenProviderResolverResult.Success;
@@ -302,7 +302,7 @@ namespace GsHoangAnh.Api.Controllers
             catch (Exception ex)
             {
                 var mess = ex.Message;
-                return Error(stepError + ". Chụp ảnh gửi zalo 0987.910.151 - Máy chủ quá tải... Thử đăng nhập lại sau 30 phút: " + mess);
+                return Error(stepError + ". Chụp ảnh gửi zalo 0941.730.123 - Máy chủ quá tải... Thử đăng nhập lại sau 30 phút: " + mess);
             }
         }
 
@@ -488,7 +488,7 @@ namespace GsHoangAnh.Api.Controllers
                 stepError = 3;
                 if (user == null)
                 {
-                    return Error("Mã thẻ bạn nhập đã sai (This account does not exist) - Zalo: 0987.910.151");
+                    return Error("Mã thẻ bạn nhập đã sai (This account does not exist) - Zalo: 0941.730.123");
                 }
                 else //Cập nhật lại thông tin bộ phận
                 {
@@ -504,7 +504,7 @@ namespace GsHoangAnh.Api.Controllers
                                 return Error(new
                                 {
                                     Error = true,
-                                    Message = "Login error! (call 1504)",//Thông tin đăng nhập không đúng. \n(Zalo: 0987.910.151)
+                                    Message = "Login error! (call 1502)",//Thông tin đăng nhập không đúng. \n(Zalo: 0987.910.151)
                                                                          //UserErrors = userErrors
                                 });
                         }
@@ -519,7 +519,7 @@ namespace GsHoangAnh.Api.Controllers
                         return Error(new
                         {
                             error = "Account block",
-                            message = "Mã thẻ này đã được khóa (Your account has been locked) - Zalo: 0987.910.151 (帳戶被鎖定)" //Your account is blocked
+                            message = "Mã thẻ này đã được khóa (Your account has been locked) - Zalo: 0941.730.123 (帳戶被鎖定)" //Your account is blocked
                         });
                     }
 
@@ -720,7 +720,7 @@ namespace GsHoangAnh.Api.Controllers
             catch (Exception ex)
             {
                 var mess = ex.Message;
-                return Error(stepError + ". Chụp ảnh gửi zalo 0987.910.151 - Máy chủ quá tải... Thử đăng nhập lại sau 30 phút: " + mess);
+                return Error(stepError + ". Chụp ảnh gửi zalo 0941.730.123 - Máy chủ quá tải... Thử đăng nhập lại sau 30 phút: " + mess);
             }
         }
 
