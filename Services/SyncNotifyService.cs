@@ -8,6 +8,9 @@ using GsHoangAnh.Api.Data;
 using GsHoangAnh.Api.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
 
 namespace GsHoangAnh.Api.Services
 {
@@ -15,11 +18,21 @@ namespace GsHoangAnh.Api.Services
     {
         private readonly ApplicationDbContext _db;
         private readonly ILogger<SyncNotifyService> _logger;
+        private readonly FirebaseService _firebase;
+        private readonly HttpClient _httpClient;
 
-        public SyncNotifyService(ApplicationDbContext db, ILogger<SyncNotifyService> logger)
+        public SyncNotifyService(
+        ApplicationDbContext db,
+        ILogger<SyncNotifyService> logger,
+        FirebaseService firebase,
+        IHttpClientFactory httpClientFactory)
         {
             _db = db ?? throw new ArgumentNullException(nameof(db));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+            _firebase = firebase ?? throw new ArgumentNullException(nameof(firebase));
+            // _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+            // lấy named client bạn đã config
+            _httpClient = httpClientFactory.CreateClient("FcmRelay");
         }
 
         /// <summary>
@@ -141,7 +154,7 @@ namespace GsHoangAnh.Api.Services
             Directory.CreateDirectory(logDir);
 
             var errorFile = Path.Combine(logDir, "errors-food-sync.txt");
-            var warnFile  = Path.Combine(logDir, "warnings-food-sync.txt");
+            var warnFile = Path.Combine(logDir, "warnings-food-sync.txt");
 
             var errorMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Error: {ex.Message}{Environment.NewLine}";
             var warningMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Warning: {ex}{Environment.NewLine}";
@@ -160,5 +173,286 @@ namespace GsHoangAnh.Api.Services
             }
             catch { /* ignore */ }
         }
+
+        public async Task SyncManagerNotifyExistFactoryXX()
+        {
+            // Mỗi record: gửi tối đa 5 notify (CONT1..5) cho EMPID tương ứng.
+            // Gửi xong (không lỗi throw ra ngoài) thì FLAG = "Y".
+            const int minDelayMs = 500;   // delay tối thiểu giữa 2 notify
+            const int maxDelayMs = 1000;  // delay tối đa (thêm jitter nhẹ)
+
+            var rnd = new Random();
+
+            try
+            {
+                // 1) Lấy tất cả dòng chưa gửi (FLAG != 'Y' hoặc NULL)
+                var alerts = await _db.MnEntryAlerts
+                    .Where(x => x.FLAG != "Y")
+                    .OrderBy(x => x.Id)
+                    .ToListAsync();
+
+                if (alerts.Count == 0)
+                {
+                    _logger.LogInformation("[SyncManagerNotifyExisFactory] Không có cảnh báo nào mới.");
+                    return;
+                }
+
+                // 2) Chuẩn bị map EMPID -> UserName (tạm coi EMPID = UserName)
+                var empIds = alerts
+                    .Select(a => a.EMPID)
+                    .Where(id => !string.IsNullOrWhiteSpace(id))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                var existedUsers = await _db.Users
+                    .Where(u => empIds.Contains(u.UserName))
+                    .Select(u => u.UserName)
+                    .ToListAsync();
+
+                var existedUserSet = new HashSet<string>(existedUsers, StringComparer.OrdinalIgnoreCase);
+
+                int successRecord = 0;
+                int skipRecord = 0;
+                int errorRecord = 0;
+                int totalNotify = 0;
+
+                foreach (var alert in alerts)
+                {
+                    var userName = alert.EMPID?.Trim();
+                    if (string.IsNullOrWhiteSpace(userName) || !existedUserSet.Contains(userName))
+                    {
+                        skipRecord++;
+                        continue;
+                    }
+
+                    // gom các message theo từng CONTx
+                    var messages = new List<string>();
+                    if (!string.IsNullOrWhiteSpace(alert.CONT1)) messages.Add(alert.CONT1);
+                    if (!string.IsNullOrWhiteSpace(alert.CONT2)) messages.Add(alert.CONT2);
+                    if (!string.IsNullOrWhiteSpace(alert.CONT3)) messages.Add(alert.CONT3);
+                    if (!string.IsNullOrWhiteSpace(alert.CONT4)) messages.Add(alert.CONT4);
+                    if (!string.IsNullOrWhiteSpace(alert.CONT5)) messages.Add(alert.CONT5);
+
+                    if (messages.Count == 0)
+                    {
+                        skipRecord++;
+                        continue;
+                    }
+
+                    var recordOk = true;
+
+                    foreach (var msg in messages)
+                    {
+                        try
+                        {
+                            // Mỗi CONTx = 1 notify riêng
+                            await _firebase.SendBulkNotificationAsync(
+                                new List<string> { userName },
+                                msg,
+                                title: "FHS – Cảnh báo hiện trường");
+
+                            totalNotify++;
+
+                            // delay giữa 2 notify để tránh FCM/relay bị choke
+                            var delay = rnd.Next(minDelayMs, maxDelayMs);
+                            await Task.Delay(delay);
+                        }
+                        catch (Exception ex)
+                        {
+                            recordOk = false;
+                            errorRecord++;
+                            _logger.LogError(ex,
+                                "[SyncManagerNotifyExisFactory] Lỗi gửi notify cho EMPID={EmpId}", userName);
+
+                            // Nếu 1 CONTx lỗi, vẫn tiếp tục sang CONT tiếp theo,
+                            // nhưng KHÔNG set FLAG = 'Y' để có thể xử lý lại sau.
+                        }
+                    }
+
+                    if (recordOk)
+                    {
+                        alert.FLAG = "Y";
+                        successRecord++;
+                    }
+                }
+
+                await _db.SaveChangesAsync();
+
+                _logger.LogInformation(
+                    "[SyncManagerNotifyExisFactory] OK {successRecord} record (FLAG=Y), skip {skipRecord}, error {errorRecord}, tổng notify gửi: {totalNotify}.",
+                    successRecord, skipRecord, errorRecord, totalNotify);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[SyncManagerNotifyExisFactory] Lỗi xử lý tổng thể.");
+                // Nếu muốn log ra file giống SyncFoodOrder:
+                // WriteErrorFiles(ex);
+            }
+        }
+
+
+        public async Task SyncManagerNotifyExistFactory()
+        {
+            // Mỗi record: gửi tối đa 5 notify (CONT1..5) cho EMPID tương ứng.
+            // Gửi xong (không lỗi throw ra ngoài) thì FLAG = "Y".
+            // Lưu ý: 1 CONT = gửi đồng thời 2 nền tảng (Firebase + Note)
+            const int minDelayMs = 500;   // delay tối thiểu giữa 2 notify
+            const int maxDelayMs = 1000;  // delay tối đa (thêm jitter nhẹ)
+
+            var rnd = new Random();
+
+            try
+            {
+                // 1) Lấy tất cả dòng chưa gửi (FLAG != 'Y' hoặc NULL)
+                var alerts = await _db.MnEntryAlerts
+                    .Where(x => x.FLAG != "Y")
+                    .OrderBy(x => x.Id)
+                    .ToListAsync();
+
+                if (alerts.Count == 0)
+                {
+                    _logger.LogInformation("[SyncManagerNotifyExisFactory] Không có cảnh báo nào mới.");
+                    return;
+                }
+
+                // 2) Chuẩn bị map EMPID -> UserName (tạm coi EMPID = UserName)
+                var empIds = alerts
+                    .Select(a => a.EMPID)
+                    .Where(id => !string.IsNullOrWhiteSpace(id))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                var existedUsers = await _db.Users
+                    .Where(u => empIds.Contains(u.UserName))
+                    .Select(u => u.UserName)
+                    .ToListAsync();
+
+                var existedUserSet = new HashSet<string>(existedUsers, StringComparer.OrdinalIgnoreCase);
+
+                int successRecord = 0;
+                int skipRecord = 0;
+                int errorRecord = 0;
+                int totalNotify = 0;
+
+                foreach (var alert in alerts)
+                {
+                    var userName = alert.EMPID?.Trim();
+                    if (string.IsNullOrWhiteSpace(userName) || !existedUserSet.Contains(userName))
+                    {
+                        skipRecord++;
+                        continue;
+                    }
+
+                    // gom các message theo từng CONTx
+                    var messages = new List<string>();
+                    if (!string.IsNullOrWhiteSpace(alert.CONT1)) messages.Add(alert.CONT1);
+                    if (!string.IsNullOrWhiteSpace(alert.CONT2)) messages.Add(alert.CONT2);
+                    if (!string.IsNullOrWhiteSpace(alert.CONT3)) messages.Add(alert.CONT3);
+                    if (!string.IsNullOrWhiteSpace(alert.CONT4)) messages.Add(alert.CONT4);
+                    if (!string.IsNullOrWhiteSpace(alert.CONT5)) messages.Add(alert.CONT5);
+
+                    if (messages.Count == 0)
+                    {
+                        skipRecord++;
+                        continue;
+                    }
+
+                    var recordOk = true;
+
+                    foreach (var msg in messages)
+                    {
+                        try
+                        {
+                            // 1 CONT = gửi đồng thời 2 kênh
+                            var firebaseTask = _firebase.SendBulkNotificationAsync(
+                                new List<string> { userName },
+                                msg,
+                                title: "FHS – Cảnh báo"
+                            );
+
+                            var noteTask = SendNoteNotificationAsync(
+                                userNames: new List<string> { userName },
+                                title: "FHS – Cảnh báo",
+                                body: msg,
+                                description: msg,
+                                type: "notify",
+                                groupName: "FHS Team"
+                            );
+
+                            await Task.WhenAll(firebaseTask, noteTask);
+
+                            totalNotify++;
+
+                            // delay giữa 2 notify để tránh FCM/relay/API bị choke
+                            var delay = rnd.Next(minDelayMs, maxDelayMs);
+                            await Task.Delay(delay);
+                        }
+                        catch (Exception ex)
+                        {
+                            recordOk = false;
+                            errorRecord++;
+
+                            _logger.LogError(ex,
+                                "[SyncManagerNotifyExisFactory] Lỗi gửi notify (Firebase/Note) cho EMPID={EmpId}", userName);
+
+                            // Nếu 1 CONTx lỗi ở bất kỳ kênh nào -> vẫn tiếp tục CONT tiếp theo,
+                            // nhưng KHÔNG set FLAG = 'Y' để có thể xử lý lại sau.
+                        }
+                    }
+
+                    if (recordOk)
+                    {
+                        alert.FLAG = "Y";
+                        successRecord++;
+                    }
+                }
+
+                await _db.SaveChangesAsync();
+
+                _logger.LogInformation(
+                    "[SyncManagerNotifyExisFactory] OK {successRecord} record (FLAG=Y), skip {skipRecord}, error {errorRecord}, tổng notify gửi: {totalNotify}.",
+                    successRecord, skipRecord, errorRecord, totalNotify);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[SyncManagerNotifyExisFactory] Lỗi xử lý tổng thể.");
+            }
+        }
+
+        private async Task SendNoteNotificationAsync(
+            List<string> userNames,
+            string title,
+            string body,
+            string description,
+            string type,
+            string groupName)
+        {
+            const string url = "https://www.fhs.com.tw/note/api/notifications/send-multiple";
+
+            var payload = new
+            {
+                userNames,
+                title,
+                body,
+                description,
+                type,
+                groupName
+            };
+
+            var json = JsonSerializer.Serialize(payload);
+            using var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+            using var resp = await _httpClient.PostAsync(url, content);
+            var respText = await resp.Content.ReadAsStringAsync();
+
+            if (!resp.IsSuccessStatusCode)
+            {
+                throw new HttpRequestException(
+                    $"NOTE API returned {(int)resp.StatusCode} {resp.ReasonPhrase}. Body={respText}");
+            }
+        }
+
+
+
     }
 }

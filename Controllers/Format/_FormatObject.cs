@@ -148,7 +148,7 @@ namespace GsHoangAnh.Api
                 Id = item.Id,
                 UserName = item.UserName,
                 JoinDate = item.JoinDate,
-                Email = item.Email,               
+                Email = item.Email,
 
                 DepartmentCode = item.DepartmentCode,
                 DepartmentName = item.DepartmentName,
@@ -163,7 +163,7 @@ namespace GsHoangAnh.Api
                 CardChanged = item.CardChanged,
                 FullNameVi = item.FullNameVi,
                 IsPc = item.IsPc,
-                
+
             });
         }
 
@@ -744,6 +744,7 @@ namespace GsHoangAnh.Api
                 CustomerName = model.CustomerName,
                 Quantity = model.Quantity,
                 MenuId = model.MenuId,
+                GroupCode = model.GroupCode,
                 Status = model.Status,
                 PartyDate = model.PartyDate,
                 Total = model.Total,
@@ -978,6 +979,37 @@ namespace GsHoangAnh.Api
                 Position = item.Position,
                 Quantity = item.Quantity,
                 JoinDate = item.JoinDate
+            });
+        }
+
+        protected IQueryable<object> FormatLucky(IQueryable<Lucky> query)
+        {
+            return query.Select(item => new
+            {
+                Code = item.Code,
+                FullName = item.FullName,
+                DepartmentCode = item.DepartmentCode,
+                DepartmentName = item.DepartmentName,
+                CreateDate = item.CreateDate.ToString("yyyy-MM-dd HH:mm")
+            });
+        }
+
+        protected IQueryable<Object> FormatMnEntryAlert(IQueryable<MnEntryAlert> query)
+        {
+            return query.Select(item => new
+            {
+                Id = item.Id,
+                PSDAT = item.PSDAT,
+                CO = item.CO,
+                DP = item.DP,
+                EMPID = item.EMPID,
+                CONT1 = item.CONT1,
+                CONT2 = item.CONT2,
+                CONT3 = item.CONT3,
+                CONT4 = item.CONT4,
+                CONT5 = item.CONT5,
+                TIME = item.TIME,
+                FLAG = item.FLAG
             });
         }
         #endregion

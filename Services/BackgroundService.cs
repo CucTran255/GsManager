@@ -73,6 +73,15 @@ namespace GsHoangAnh.Api.Services
                     await notify.NotifyAndNote10Edu();
                 }
             }
+            //Gui thong bao neu chua roi khoi nha may (moi gio deu kiem tra)
+            if (0 <= date.Minute && date.Minute < 7)
+            {
+                using (var scope = _services.CreateScope())
+                {
+                    var notify = scope.ServiceProvider.GetRequiredService<SyncNotifyService>();
+                    await notify.SyncManagerNotifyExistFactory();
+                }
+            }
         }
 
         public Task StartAsync(CancellationToken cancellationToken)

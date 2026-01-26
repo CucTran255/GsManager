@@ -13,7 +13,7 @@ namespace GsHoangAnh.Api.Models
         public int Id { get; set; }
 
         public int FoodPartyId { get; set; }
-
+        
         [MaxLength(255)]
         public string NameVi { get; set; }
 

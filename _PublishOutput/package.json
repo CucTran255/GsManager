@@ -1,0 +1,35 @@
+{
+    "scripts": {
+        "start": "cd AppMobile && yarn fhss",
+        "deploy":"dotnet publish --configuration Release --output _PublishOutput",
+        "fhss": "dotnet watch run . && cd AppMobile && expo start",
+        "begin": "dotnet watch run && iisexpress-proxy 5000 to 5000",
+        "fhs": "dotnet watch run",
+        "proxy": "iisexpress-proxy 5000 to 5000",
+        "translate": "cd TranslateTextScanner && node index",
+        "sheet": "cd TranslateTextScanner && node sheet",
+        "build-dll": "dotnet build --configuration Release",
+        "build-vendor:dev": "node node_modules/webpack/bin/webpack.js",
+        "build-vendor": "node node_modules/webpack/bin/webpack.js",
+        "build-main:dev": "node node_modules/webpack/bin/webpack.js",
+        "build-main": "node node_modules/webpack/bin/webpack.js",
+        "build": "yarn run build-vendor && yarn run build-main",
+        "publish-dotnet": "dotnet publish --configuration Release --output _PublishOutput",
+        "publish-dotnet:dev": "dotnet publish --configuration Release --output _PublishOutput/2019.dev.1",
+        "deployx": "yarn build-dll && yarn publish-dotnet",
+        "deploy-1": "yarn && yarn build && yarn publish-dotnet",
+        "deploy-dev": "yarn && yarn build && yarn publish-dotnet:dev",
+        "dev": " cd nodejs && node index",
+        "devdomain": "./ngrok http 3000",
+        "clear": "cd ./wwwroot && rmdir vendor /s /q",
+        "migration1":"dotnet ef migrations add fhs-app-update-covid-report",
+        "migration2":"dotnet ef database update"
+    },
+    "devDependencies": {
+        "aspnet-webpack": "^3.0.0",
+        "mini-css-extract-plugin": "^0.8.0",
+        "webpack-cli": "^3.3.9",
+        "webpack-config": "^7.5.0",
+        "webpack-hot-middleware": "^2.25.0"
+    }
+}

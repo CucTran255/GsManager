@@ -23,13 +23,15 @@ namespace GsHoangAnh.Api.Models
         public int Quantity { get; set; }
 
         public int MenuId { get; set; }
-        
+        [MaxLength(2)]
+        public string GroupCode { get; set; }
+
         public DateTime PartyDate { get; set; }
 
         public decimal Total { get; set; }
 
         public DateTime CreateDate { get; set; }
-        
+
         [MaxLength(1)]
         public string Status { get; set; } //1-ĐÃ ĐẶT 2-ĐÃ DUYỆT 3-SẴN SÀNG 4-HOÀN TẤT
 

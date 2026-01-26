@@ -275,6 +275,8 @@ namespace GsHoangAnh.Api.Data
         //other
         public DbSet<Wedding> Weddings { get; set; }
 
+        public DbSet<Lucky> Luckies {get;set;}
+
         //HR
         public DbSet<HrCard> HrCards { get; set; }
 
@@ -285,5 +287,7 @@ namespace GsHoangAnh.Api.Data
         //Manager Vehicle
         public DbSet<MgVehicle> MgVehicles { get; set; }
         public DbSet<MgVehicleIncident> MgVehicleIncidents { get; set; }
+
+        public DbSet<MnEntryAlert> MnEntryAlerts { get; set; }
     }
 }
