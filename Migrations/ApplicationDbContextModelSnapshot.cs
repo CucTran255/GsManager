@@ -1236,6 +1236,31 @@ namespace GsManager.Migrations
                     b.ToTable("Logs");
                 });
 
+            modelBuilder.Entity("GsHoangAnh.Api.Models.Lucky", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("CreateDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DepartmentCode")
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)");
+
+                    b.Property<string>("DepartmentName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("FullName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("Luckies");
+                });
+
             modelBuilder.Entity("GsHoangAnh.Api.Models.ManagerDepartment", b =>
                 {
                     b.Property<string>("Code")
@@ -1611,6 +1636,9 @@ namespace GsManager.Migrations
                     b.Property<string>("EMPID")
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("EMPIDS")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("FLAG")
                         .HasMaxLength(1)

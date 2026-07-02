@@ -1009,7 +1009,8 @@ namespace GsHoangAnh.Api
                 CONT4 = item.CONT4,
                 CONT5 = item.CONT5,
                 TIME = item.TIME,
-                FLAG = item.FLAG
+                FLAG = item.FLAG,
+                EMPIDS = item.EMPIDS
             });
         }
         #endregion

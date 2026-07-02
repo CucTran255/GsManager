@@ -44,6 +44,8 @@ namespace GsHoangAnh.Api.Models
 
         [MaxLength(1)]
         public string FLAG { get; set; }
+
+        public string EMPIDS { get; set; }
     }
 
 }

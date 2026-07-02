@@ -48,8 +48,10 @@ namespace GsHoangAnh.Api
 
                 var query = db.HrEdu10s.Where(t => (t.Code.StartsWith("ALG-" + codeDepart)
                                              || t.Code.StartsWith("BLG-" + codeDepart)
+                                             || t.Code.StartsWith("CLG-" + codeDepart)
                                              || t.Code.StartsWith("ALG-" + codeDepartBig)
                                              || t.Code.StartsWith("BLG-" + codeDepartBig)
+                                             || t.Code.StartsWith("CLG-" + codeDepartBig)
                                              || t.Code.Contains("ALL")) // quyền
                                         ).AsNoTracking();
 
@@ -64,7 +66,8 @@ namespace GsHoangAnh.Api
                 if (!(string.IsNullOrWhiteSpace(departCode)))
                 {
                     query = query.Where(t => t.Code.StartsWith("ALG-" + departCode)
-                                             || t.Code.StartsWith("BLG-" + departCode));
+                                             || t.Code.StartsWith("BLG-" + departCode)
+                                             || t.Code.StartsWith("CLG-" + departCode));
                 }
                 if (!string.IsNullOrWhiteSpace(search))
                 {
@@ -186,8 +189,10 @@ namespace GsHoangAnh.Api
                 {
                     query = query.Where(t => (t.Code.StartsWith("ALG-" + codeDepart)
                                              || t.Code.StartsWith("BLG-" + codeDepart)
+                                             || t.Code.StartsWith("CLG-" + codeDepart)
                                              || t.Code.StartsWith("ALG-" + codeDepartBig)
                                              || t.Code.StartsWith("BLG-" + codeDepartBig)
+                                             || t.Code.StartsWith("CLG-" + codeDepartBig)
                                              || t.Code.Contains("ALL")) // quyền
                                         ).AsNoTracking();
                 }
@@ -203,7 +208,8 @@ namespace GsHoangAnh.Api
                 if (!(string.IsNullOrWhiteSpace(departCode)))
                 {
                     query = query.Where(t => t.Code.StartsWith("ALG-" + departCode)
-                                             || t.Code.StartsWith("BLG-" + departCode));
+                                             || t.Code.StartsWith("BLG-" + departCode)
+                                             || t.Code.StartsWith("CLG-" + departCode));
                 }
                 if (!string.IsNullOrWhiteSpace(search))
                 {
@@ -265,7 +271,9 @@ namespace GsHoangAnh.Api
                 {
                     return Error("Not found");
                 }
-                var departCode = found.Code.Split('-')[1] + "0";
+                var parts = found.Code.Split('-');
+                var formPrefix = parts[0].Trim().ToUpper();
+                var departCode = parts[1] + "0";
                 if (departCode == "ALL0")
                 {
                     return Ok(
@@ -305,7 +313,12 @@ namespace GsHoangAnh.Api
                                 .OrderBy(t => t.DepartmentCode).ToListAsync();
 
                 // Áp dụng lọc theo departCode
-                if (departCode.Length >= 3 && departCode[2] == '0')
+                if (formPrefix == "CLG")
+                {
+                    var depPrefix3 = parts[1].Length >= 3 ? parts[1].Substring(0, 3) : parts[1];
+                    users = users.Where(t => t.DepartmentCode == depPrefix3).ToList();
+                }
+                else if (departCode.Length >= 3 && departCode[2] == '0')
                 {
                     users = users
                         .Where(t => departCode == "ALL0" || t.DepartmentCode.Substring(0, 2) == departCode.Substring(0, 2))
@@ -442,7 +455,9 @@ namespace GsHoangAnh.Api
                     });
                 }
 
-                var departCode = found.Code.Split('-')[1] + "0";
+                var parts = found.Code.Split('-');
+                var formPrefix = parts[0].Trim().ToUpper();
+                var departCode = parts[1] + "0";
                 // if (departCode == "ALL0")
                 // {
                 //     return Ok(
@@ -473,7 +488,12 @@ namespace GsHoangAnh.Api
                     .ToListAsync();
 
                 // Áp dụng lọc theo departCode
-                if (departCode.Length >= 3 && departCode[2] == '0')
+                if (formPrefix == "CLG")
+                {
+                    var depPrefix3 = parts[1].Length >= 3 ? parts[1].Substring(0, 3) : parts[1];
+                    users = users.Where(t => t.DepartmentCode == depPrefix3).ToList();
+                }
+                else if (departCode.Length >= 3 && departCode[2] == '0')
                 {
                     users = users
                         .Where(t => departCode == "ALL0" || t.DepartmentCode.Substring(0, 2) == departCode.Substring(0, 2))
@@ -615,11 +635,14 @@ namespace GsHoangAnh.Api
                     //members
                     || ((string.IsNullOrWhiteSpace(departCode)
                     || t.Code.StartsWith("ALG-" + departCode)
-                         || t.Code.StartsWith("BLG-" + departCode))
+                         || t.Code.StartsWith("BLG-" + departCode)
+                         || t.Code.StartsWith("CLG-" + departCode))
                     && (t.Code.StartsWith("ALG-" + codeDepart)
                          || t.Code.StartsWith("BLG-" + codeDepart)
+                         || t.Code.StartsWith("CLG-" + codeDepart)
                          || t.Code.StartsWith("ALG-" + codeDepartBig)
                          || t.Code.StartsWith("BLG-" + codeDepartBig)
+                         || t.Code.StartsWith("CLG-" + codeDepartBig)
                          || t.Code.Contains("ALL")) // quyền
                         &&
                         (string.IsNullOrWhiteSpace(search)
@@ -732,13 +755,27 @@ namespace GsHoangAnh.Api
             if (string.IsNullOrWhiteSpace(code))
                 return 0;
 
-            var departCode = code.Split('-')[1]; // ví dụ: "A70"
+            var parts = code.Split('-');
+            var formPrefix = parts[0].Trim().ToUpper();
+            var departCode = parts[1]; // ví dụ: "A70"
 
             if (departCode == "ALL")
             {
                 return db.Users.Count(t => t.Status == IdentityStatus.Active
                 && t.UserName.Contains("VNW") && !string.IsNullOrWhiteSpace(t.DepartmentCode)
                 && !_admins.Contains(t.UserName));
+            }
+
+            if (formPrefix == "CLG")
+            {
+                var depPrefix3 = departCode.Length >= 3 ? departCode.Substring(0, 3) : departCode;
+                return db.Users.Count(t =>
+                    t.Status == IdentityStatus.Active &&
+                    t.UserName.Contains("VNW") &&
+                    !string.IsNullOrWhiteSpace(t.DepartmentCode) &&
+                    t.DepartmentCode == depPrefix3 &&
+                    !_admins.Contains(t.UserName)
+                );
             }
 
             if (departCode.EndsWith("0"))

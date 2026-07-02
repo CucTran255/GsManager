@@ -697,7 +697,14 @@ namespace GsHoangAnh.Api.Services
                             !string.IsNullOrEmpty(u.DepartmentCode) &&
                             !signedList.Contains(u.UserName));
 
-                    if (departCode.Length >= 3 && departCode[2] == '0')
+                    var formPrefix = parts[0]?.Trim().ToUpper();
+
+                    if (formPrefix == "CLG")
+                    {
+                        var depPrefix3 = codePart.Length >= 3 ? codePart.Substring(0, 3) : codePart;
+                        q = q.Where(u => u.DepartmentCode == depPrefix3); // Tìm kiếm mã phòng ban GIỐNG (bằng) với mã vừa cắt
+                    }
+                    else if (departCode.Length >= 3 && departCode[2] == '0')
                     {
                         var depPrefix2 = departCode.Substring(0, 2);
                         q = q.Where(u => u.DepartmentCode.Substring(0, 2) == depPrefix2);
@@ -1168,31 +1175,31 @@ namespace GsHoangAnh.Api.Services
             }
         }
 
-private async Task<FcmPushResult> FcmSendV2AsyncReturn(Dictionary<string, string> data)
-{
-    // Lấy token
-    if (!data.TryGetValue("token", out var token) || string.IsNullOrWhiteSpace(token))
-        return new FcmPushResult(null, false, "MissingToken");
+        private async Task<FcmPushResult> FcmSendV2AsyncReturn(Dictionary<string, string> data)
+        {
+            // Lấy token
+            if (!data.TryGetValue("token", out var token) || string.IsNullOrWhiteSpace(token))
+                return new FcmPushResult(null, false, "MissingToken");
 
-    // Gửi THẲNG FCM v1 (bỏ relay)
-    try
-    {
-        var ok = await SendFcmV1Async(
-            token,
-            data.TryGetValue("title", out var t) ? t : "FHS",
-            data.TryGetValue("body", out var b) ? b : "",
-            data.TryGetValue("link", out var l) ? l : "",
-            data.TryGetValue("badge", out var badge) ? badge : "0"
-        ).ConfigureAwait(false);
+            // Gửi THẲNG FCM v1 (bỏ relay)
+            try
+            {
+                var ok = await SendFcmV1Async(
+                    token,
+                    data.TryGetValue("title", out var t) ? t : "FHS",
+                    data.TryGetValue("body", out var b) ? b : "",
+                    data.TryGetValue("link", out var l) ? l : "",
+                    data.TryGetValue("badge", out var badge) ? badge : "0"
+                ).ConfigureAwait(false);
 
-        return new FcmPushResult(token, ok, ok ? null : "V1SendFailed");
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine($"❌ FCM v1 send failed: {ex.Message}");
-        return new FcmPushResult(token, false, "V1Exception");
-    }
-}
+                return new FcmPushResult(token, ok, ok ? null : "V1SendFailed");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"❌ FCM v1 send failed: {ex.Message}");
+                return new FcmPushResult(token, false, "V1Exception");
+            }
+        }
 
         /// <summary>
         /// Gửi 1 token qua relay "https://fhs-vn.web.app/api/send" (FormUrlEncodedContent)
@@ -1326,7 +1333,7 @@ private async Task<FcmPushResult> FcmSendV2AsyncReturn(Dictionary<string, string
 
             var devices = await _db.Devices
                 .Where(d => userIds.Contains(d.UserId) &&
-                            !string.IsNullOrWhiteSpace(d.Token) 
+                            !string.IsNullOrWhiteSpace(d.Token)
                             //&& !d.Disabled &&
                             //(d.Type == DeviceType.Android || d.Type == DeviceType.Ios)
                             )

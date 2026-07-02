@@ -20,8 +20,8 @@ namespace GsHoangAnh.Api
             {
                 var query = db.FoodPartyMenus
                               .Where(t =>
-                              string.IsNullOrWhiteSpace(search) || t.NameVi.Contains(search)
-                              || foodPartyId == 0 || t.FoodPartyId == foodPartyId)
+                              (string.IsNullOrWhiteSpace(search) || t.NameVi.Contains(search))
+                              &&(foodPartyId == 0 || t.FoodPartyId == foodPartyId))
                               .AsNoTracking();
 
                 //#Total
